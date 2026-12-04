@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>正誤トレーナー</title>
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,187 +14,383 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="正誤トレーナー">
 <style>
-/* iOS版（ダークモード）の見た目を基調にした配色 */
+/* iOS版（SwiftUI）の見た目に合わせたデザインシステム。
+   色はAppleのシステムカラー、ライト／ダークは端末の設定（prefers-color-scheme）に従う */
 :root{
-  color-scheme:dark;
-  --accent:#0a84ff; --green:#30d158; --red:#ff453a; --yellow:#ffd60a;
-  --bg:#000000; --card:#1c1c1e; --tertiary:#2c2c2e;
-  --fill:rgba(120,120,128,.24); --fill-strong:rgba(120,120,128,.4);
-  --sep:rgba(84,84,88,.65); --sub:rgba(235,235,245,.6); --faint:#48484a;
-  --text:#ffffff; --radius:20px;
+  color-scheme:light;
+  --accent:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500; --yellow:#ffcc00;
+  --bg:#f2f2f7;            /* systemGroupedBackground */
+  --card:#ffffff;          /* secondarySystemGroupedBackground */
+  --label:#000000;
+  --secondary-label:rgba(60,60,67,.6);
+  --tertiary-label:rgba(60,60,67,.3);
+  --separator:rgba(60,60,67,.18);
+  --fill:rgba(120,120,128,.12);        /* systemFill */
+  --fill-strong:rgba(120,120,128,.2);
+  --opt-bg:#f2f2f7;        /* secondarySystemBackground */
+  --bar-bg:rgba(249,249,249,.82);
+  --sheet-bg:#f2f2f7;
+  --alert-bg:#f8f8f8;
+  --menu-bg:rgba(255,255,255,.96);
+  --seg-bg:rgba(118,118,128,.12);
+  --seg-thumb:#ffffff;
+  --tint-red-bg:rgba(255,59,48,.14);
+  --on-accent:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --accent:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a; --yellow:#ffd60a;
+    --bg:#000000;
+    --card:#1c1c1e;
+    --label:#ffffff;
+    --secondary-label:rgba(235,235,245,.6);
+    --tertiary-label:rgba(235,235,245,.3);
+    --separator:rgba(84,84,88,.6);
+    --fill:rgba(120,120,128,.24);
+    --fill-strong:rgba(120,120,128,.36);
+    --opt-bg:#1c1c1e;
+    --bar-bg:rgba(22,22,23,.82);
+    --sheet-bg:#1c1c1e;
+    --alert-bg:#26262b;
+    --menu-bg:rgba(44,44,46,.96);
+    --seg-bg:rgba(118,118,128,.24);
+    --seg-thumb:#636366;
+    --tint-red-bg:rgba(255,69,58,.2);
+    --on-accent:#000000;
+  }
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
-  background:var(--bg); color:var(--text); font-size:16px; line-height:1.5;
+  background:var(--bg); color:var(--label); font-size:17px; line-height:1.45;
+  -webkit-text-size-adjust:100%;
 }
-#app{max-width:680px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;}
-main{flex:1;padding:12px 16px 24px;}
-main.with-tab{padding-bottom:120px;}
-h1.screen-title{font-size:20px;margin:6px 2px 12px;}
-.topbar{display:flex;align-items:center;gap:8px;padding:2px 0 10px;min-height:36px;}
-.topbar .spacer{flex:1;}
-.topbar .set-name{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-button{font:inherit;cursor:pointer;}
-.btn{
+button{font:inherit;cursor:pointer;color:inherit;}
+#app{min-height:100dvh;display:flex;flex-direction:column;}
+main{flex:1;display:block;}
+main.with-tab{padding-bottom:calc(57px + env(safe-area-inset-bottom));}
+.content{padding:2px 16px 28px;}
+/* ---------- 文字 ---------- */
+.headline{font-size:17px;font-weight:600;}
+.callout{font-size:16px;}
+.subhead{font-size:15px;}
+.footnote{font-size:13px;}
+.caption{font-size:12px;color:var(--secondary-label);}
+.caption2{font-size:11px;}
+.sec{color:var(--secondary-label);}
+.ter{color:var(--tertiary-label);}
+.red{color:var(--red);} .green{color:var(--green);} .orange{color:var(--orange);}
+.yellow{color:var(--yellow);} .accent{color:var(--accent);}
+.semibold{font-weight:600;}
+.score-pos{color:var(--green);} .score-neg{color:var(--red);} .score-zero{color:var(--secondary-label);}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.clamp1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* ---------- ナビゲーションバー ---------- */
+.navbar{
+  position:sticky;top:0;z-index:40;
+  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid var(--separator);
+}
+.navbar-row{height:44px;display:flex;align-items:center;padding:0 6px;position:relative;}
+.nb-title{
+  position:absolute;left:50%;transform:translateX(-50%);max-width:58%;
+  font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+}
+.nb-side{display:flex;align-items:center;gap:0;min-height:44px;}
+.nb-right{margin-left:auto;}
+.nb-tbtn{background:none;border:none;color:var(--accent);font-size:17px;padding:6px 8px;white-space:nowrap;}
+.nb-tbtn:disabled{color:var(--tertiary-label);cursor:default;}
+.nb-tbtn.bold{font-weight:600;}
+.nb-btn{background:none;border:none;color:var(--accent);padding:6px 8px;display:flex;align-items:center;justify-content:center;}
+.nb-btn:disabled{color:var(--tertiary-label);cursor:default;}
+.nb-back{background:none;border:none;color:var(--accent);display:flex;align-items:center;gap:1px;padding:6px 8px 6px 0;font-size:17px;}
+.nb-large{font-size:34px;font-weight:700;padding:0 16px 9px;letter-spacing:.01em;}
+/* ---------- タブバー ---------- */
+#tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;
+  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-top:.5px solid var(--separator);
+}
+#tabbar.show{display:block;}
+#tabbar .inner{display:flex;padding:3px 0 calc(3px + env(safe-area-inset-bottom));}
+#tabbar button{
+  flex:1;border:none;background:none;padding:3px 0 1px;font-size:10px;color:var(--secondary-label);
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+}
+#tabbar button.on{color:var(--accent);}
+/* ---------- グループリスト（inset grouped） ---------- */
+.sect{margin-top:20px;}
+.sect:first-child{margin-top:10px;}
+.sect-head{font-size:13px;color:var(--secondary-label);margin:0 0 6px;padding-left:16px;padding-right:16px;}
+.sect-foot{font-size:13px;color:var(--secondary-label);margin-top:6px;padding-left:16px;padding-right:16px;}
+.group{background:var(--card);border-radius:10px;overflow:hidden;}
+.lrow{
+  display:flex;align-items:center;gap:10px;padding:11px 16px;position:relative;min-height:44px;width:100%;
+  background:none;border:none;text-align:left;font-size:17px;color:var(--label);
+}
+.lrow.vstack{flex-direction:column;align-items:flex-start;gap:4px;}
+.group .lrow + .lrow::before{
+  content:"";position:absolute;top:0;left:16px;right:0;height:1px;
+  background:var(--separator);transform:scaleY(.5);transform-origin:top;pointer-events:none;
+}
+.group .lrow.sep52 + .lrow::before,.group .lrow + .lrow.sep52::before{left:52px;}
+a.lrow,.lrow.tap{cursor:pointer;}
+.lrow.tap:active{background:var(--fill);}
+.lrow.disabled{opacity:.4;}
+.lrow .grow{flex:1;min-width:0;}
+.lrow .val{color:var(--secondary-label);}
+/* スワイプで出るアクション */
+.swipe-wrap{position:relative;overflow:hidden;background:var(--card);}
+.swipe-actions{position:absolute;top:0;bottom:0;right:0;display:flex;z-index:0;}
+.swipe-actions button{border:none;color:#fff;font-size:15px;padding:0 18px;min-width:74px;}
+.swipe-actions .act-del{background:var(--red);}
+.swipe-actions .act-blue{background:var(--accent);}
+.swipe-actions .act-yellow{background:var(--yellow);color:#000;}
+.swipe-content{position:relative;z-index:1;background:var(--card);transition:transform .22s ease;}
+.swipe-content.dragging{transition:none;}
+/* ---------- ボタン ---------- */
+.btn-bd{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  border:none;background:var(--fill);color:var(--accent);
-  border-radius:10px;padding:8px 14px;font-size:15px;min-height:40px;
+  background:var(--fill);color:var(--accent);border:none;border-radius:10px;
+  padding:8px 16px;font-size:15px;font-weight:500;min-height:38px;cursor:pointer;
 }
-.btn:active{background:var(--fill-strong);}
-.btn.primary{background:var(--accent);color:#fff;font-weight:600;}
-.btn.primary:active{filter:brightness(1.2);}
-.btn.green{background:var(--green);color:#fff;font-weight:600;}
-.btn.red-outline{color:var(--red);}
-.btn.danger{color:var(--red);}
-.btn.block{width:100%;}
-.btn.big{width:100%;padding:13px;font-size:16px;border-radius:12px;}
-.btn:disabled{opacity:.45;cursor:default;}
-.btn.small{min-height:32px;padding:4px 10px;font-size:14px;border-radius:8px;}
-.icon-btn{
-  border:none;background:transparent;font-size:20px;line-height:1;padding:6px 8px;color:var(--sub);
+.btn-bd:active{background:var(--fill-strong);}
+.btn-pr{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--accent);color:#fff;border:none;border-radius:10px;
+  padding:8px 16px;font-size:15px;font-weight:600;min-height:38px;cursor:pointer;
 }
-.card{background:var(--card);border-radius:var(--radius);padding:6px 16px;margin-bottom:14px;}
-.card.flush{padding:0;overflow:hidden;}
-.section-label{font-size:13px;color:var(--sub);margin:14px 4px 6px;}
-.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--sep);}
-.row:last-child{border-bottom:none;}
-.row .grow{flex:1;min-width:0;}
-.sub{color:var(--sub);font-size:13px;}
-.small{font-size:13px;}
-.caption{font-size:12px;color:var(--sub);}
-.set-row{cursor:pointer;}
-.set-name{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.badge-score{font-weight:700;font-size:14px;}
-.score-pos{color:var(--green);} .score-neg{color:var(--red);} .score-zero{color:var(--sub);}
-.star-on{color:var(--yellow);} .star-off{color:var(--faint);}
-.progress{height:5px;background:var(--tertiary);border-radius:3px;overflow:hidden;margin:4px 0 2px;}
-.progress>i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .25s;}
-.qfront{white-space:pre-wrap;word-break:break-word;font-size:16.5px;}
-.answer-box{border-top:1px solid var(--sep);margin-top:14px;padding-top:12px;}
-.answer-box .ans{font-weight:700;font-size:16.5px;}
-.result-ok{color:var(--green);font-weight:700;font-size:17px;}
-.result-ng{color:var(--red);font-weight:700;font-size:17px;}
-.expl{white-space:pre-wrap;word-break:break-word;font-size:14.5px;margin-top:8px;}
-.opt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:10px;}
+.btn-pr.green{background:var(--green);}
+.btn-pr.red{background:var(--red);}
+.btn-bd.tint-red{background:var(--tint-red-bg);color:var(--red);}
+.btn-bd.destructive{color:var(--red);}
+.btn-bd:disabled,.btn-pr:disabled{opacity:.4;cursor:default;}
+.btn-block{width:100%;padding:12px 16px;font-size:17px;font-weight:600;border-radius:12px;min-height:50px;}
+.btn-small{min-height:32px;padding:4px 12px;font-size:14px;border-radius:8px;}
+.row-btn{background:none;border:none;color:var(--accent);font-size:17px;padding:2px 0;cursor:pointer;text-align:left;}
+.row-btn:disabled{color:var(--tertiary-label);cursor:default;}
+.row-btn.destructive{color:var(--red);}
+/* ---------- スイッチ ---------- */
+.switch{position:relative;width:51px;height:31px;flex:none;display:inline-block;}
+.switch input{opacity:0;width:0;height:0;position:absolute;}
+.switch .track{position:absolute;inset:0;background:rgba(120,120,128,.32);border-radius:999px;transition:.25s;cursor:pointer;}
+.switch .track:before{
+  content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;
+  transition:.25s;box-shadow:0 3px 8px rgba(0,0,0,.15),0 0 1px rgba(0,0,0,.2);
+}
+.switch input:checked + .track{background:#34c759;}
+.switch input:checked + .track:before{transform:translateX(20px);}
+/* ---------- セグメント ---------- */
+.seg{display:flex;background:var(--seg-bg);border-radius:9px;padding:2px;gap:2px;}
+.seg button{
+  flex:1;border:none;background:transparent;padding:5px 0;border-radius:7px;
+  font-size:13px;font-weight:500;color:var(--label);cursor:pointer;
+}
+.seg button.on{background:var(--seg-thumb);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.08);}
+/* ---------- ステッパー・スライダー・入力 ---------- */
+.stepper{display:inline-flex;background:var(--fill);border-radius:8px;overflow:hidden;flex:none;}
+.stepper button{
+  width:46px;height:32px;border:none;background:none;color:var(--label);font-size:19px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.stepper button:first-child{border-right:.5px solid var(--separator);}
+.stepper button:active{background:var(--fill-strong);}
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;margin:0;}
+input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--fill-strong);}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;margin-top:-12px;
+  box-shadow:0 3px 8px rgba(0,0,0,.25),0 0 1px rgba(0,0,0,.2);
+}
+input[type="range"]::-moz-range-track{height:4px;border-radius:2px;background:var(--fill-strong);}
+input[type="range"]::-moz-range-thumb{width:28px;height:28px;border:none;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.25);}
+.field-inline{
+  background:transparent;border:none;text-align:right;font:inherit;color:var(--label);
+  width:64px;padding:2px 0;outline:none;
+}
+.field-inline.w52{width:52px;}
+.field-plain{background:transparent;border:none;font:inherit;color:var(--label);width:100%;padding:2px 0;outline:none;}
+textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
+.field-inline::placeholder,.field-plain::placeholder{color:var(--tertiary-label);}
+/* ---------- DisclosureGroup ---------- */
+.disc-head .chev{display:flex;color:var(--tertiary-label);transition:transform .2s;}
+.disc-head.open .chev{transform:rotate(90deg);}
+.disc-body .lrow{padding-left:32px;}
+.disc-body .lrow + .lrow::before{left:32px;}
+/* ---------- 選択（編集モード・ピッカー） ---------- */
+.sel-circle{
+  width:22px;height:22px;border-radius:50%;border:2px solid var(--tertiary-label);flex:none;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+}
+.sel-circle.on{background:var(--accent);border-color:var(--accent);}
+.pick-check{color:var(--accent);display:flex;flex:none;}
+/* ---------- 下部固定バー ---------- */
+.bottombar{
+  position:fixed;left:0;right:0;bottom:0;z-index:35;
+  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-top:.5px solid var(--separator);
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;gap:12px;
+}
+/* ---------- シート・アラート・メニュー ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:60;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  animation:ovfade .2s ease;
+}
+.overlay.center{justify-content:center;align-items:center;}
+.overlay.clear{background:transparent;}
+@keyframes ovfade{from{opacity:0}to{opacity:1}}
+@keyframes slideup{from{transform:translateY(48px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@keyframes pop{from{transform:scale(1.12);opacity:0}to{transform:scale(1);opacity:1}}
+.sheet{
+  background:var(--sheet-bg);border-radius:16px 16px 0 0;max-height:92dvh;
+  display:flex;flex-direction:column;animation:slideup .3s cubic-bezier(.32,.72,.24,1);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--tertiary-label);margin:6px auto 2px;flex:none;opacity:.7;}
+.sheet-nav{
+  height:44px;display:flex;align-items:center;padding:0 6px;position:relative;flex:none;
+  border-bottom:.5px solid var(--separator);
+}
+.sheet-body{overflow-y:auto;padding:2px 16px 20px;}
+.sheet-body .sect:first-child{margin-top:12px;}
+.alert{
+  width:270px;max-width:86vw;background:var(--alert-bg);border-radius:14px;overflow:hidden;
+  text-align:center;animation:pop .18s ease;
+}
+.alert-title{font-size:17px;font-weight:600;padding:16px 16px 0;}
+.alert-msg{font-size:13px;padding:5px 16px 16px;white-space:pre-wrap;line-height:1.4;}
+.alert-input{
+  margin:2px 16px 14px;width:calc(100% - 32px);font:inherit;font-size:15px;color:var(--label);
+  background:var(--bg);border:.5px solid var(--separator);border-radius:6px;padding:6px 8px;outline:none;
+}
+.alert-btns{display:flex;border-top:.5px solid var(--separator);}
+.alert-btns.stacked{flex-direction:column;}
+.alert-btn{
+  flex:1;background:none;border:none;padding:12px 4px;font-size:17px;color:var(--accent);cursor:pointer;min-height:44px;
+}
+.alert-btn.bold{font-weight:600;}
+.alert-btn.destructive{color:var(--red);}
+.alert-btns .alert-btn + .alert-btn{border-left:.5px solid var(--separator);}
+.alert-btns.stacked .alert-btn + .alert-btn{border-left:none;border-top:.5px solid var(--separator);}
+.alert-btn:active{background:var(--fill);}
+.as-wrap{padding:0 8px calc(8px + env(safe-area-inset-bottom));animation:slideup .3s cubic-bezier(.32,.72,.24,1);}
+.as-group{background:var(--alert-bg);border-radius:14px;overflow:hidden;margin-bottom:8px;text-align:center;}
+.as-head{padding:13px 16px 11px;border-bottom:.5px solid var(--separator);}
+.as-title{font-size:13px;font-weight:600;color:var(--secondary-label);}
+.as-msg{font-size:13px;color:var(--secondary-label);margin-top:3px;line-height:1.4;}
+.as-btn{
+  display:block;width:100%;background:none;border:none;padding:13px;font-size:20px;color:var(--accent);cursor:pointer;min-height:50px;
+}
+.as-btn + .as-btn{border-top:.5px solid var(--separator);}
+.as-btn.destructive{color:var(--red);}
+.as-btn:active{background:var(--fill);}
+.as-cancel{
+  display:block;width:100%;background:var(--alert-bg);border:none;border-radius:14px;padding:13px;
+  font-size:20px;font-weight:600;color:var(--accent);cursor:pointer;min-height:50px;
+}
+.menu-card{
+  position:fixed;z-index:70;width:252px;max-width:86vw;background:var(--menu-bg);border-radius:12px;
+  box-shadow:0 12px 42px rgba(0,0,0,.28),0 0 1px rgba(0,0,0,.12);overflow:hidden;animation:pop .15s ease;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+.menu-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;min-height:44px;
+  background:none;border:none;font-size:17px;color:var(--label);text-align:left;cursor:pointer;position:relative;
+}
+.menu-item + .menu-item::before{
+  content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--separator);transform:scaleY(.5);
+}
+.menu-item .mi-ic{margin-left:auto;color:var(--secondary-label);display:flex;flex:none;}
+.menu-item.destructive{color:var(--red);}
+.menu-item.destructive .mi-ic{color:var(--red);}
+.menu-item:disabled{opacity:.35;cursor:default;}
+.menu-item:active{background:var(--fill);}
+.loading-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:80;
+  display:flex;align-items:center;justify-content:center;
+}
+.loading-card{
+  background:var(--alert-bg);border-radius:16px;padding:22px 26px;
+  display:flex;flex-direction:column;align-items:center;gap:12px;font-size:16px;
+}
+.spinner{
+  width:22px;height:22px;border-radius:50%;border:3px solid var(--fill-strong);
+  border-top-color:var(--secondary-label);animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{
+  position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);
+  background:rgba(52,52,56,.95);color:#fff;padding:10px 18px;border-radius:999px;font-size:14.5px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:88vw;text-align:center;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+/* ---------- 空状態（ContentUnavailableView） ---------- */
+.unavailable{padding:64px 32px;text-align:center;}
+.unavailable .u-ic{color:var(--tertiary-label);display:flex;justify-content:center;margin-bottom:10px;}
+.unavailable .u-title{font-size:17px;font-weight:600;margin-bottom:4px;}
+.unavailable .u-desc{font-size:15px;color:var(--secondary-label);line-height:1.45;}
+.unavailable .u-act{margin-top:16px;}
+/* ---------- クイズ ---------- */
+main.quiz-mode{height:100dvh;display:flex;flex-direction:column;padding-bottom:0;overflow:hidden;}
+#quizRoot{display:flex;flex-direction:column;flex:1;min-height:0;}
+.quiz-head{display:flex;align-items:center;gap:8px;padding:8px 16px 0;}
+.quiz-progress{height:4px;background:var(--fill);border-radius:2px;overflow:hidden;margin:8px 16px 4px;}
+.quiz-progress > i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .25s;}
+.quiz-scroll{flex:1;overflow-y:auto;min-height:0;padding:14px 16px 18px;}
+.quiz-bottom{
+  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-top:.5px solid var(--separator);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+.quiz-mainrow{display:flex;flex:1;min-height:0;}
+.side-col{
+  width:116px;flex:none;display:flex;flex-direction:column;gap:10px;
+  padding:8px 6px;background:var(--bar-bg);overflow-y:auto;
+}
+.side-col.left{border-right:.5px solid var(--separator);}
+.side-col.right{border-left:.5px solid var(--separator);}
+.side-col .opt-btn{width:100%;}
+.side-col .btn-bd,.side-col .btn-pr{width:100%;}
+.side-util{display:flex;align-items:center;gap:2px;}
+.side-divider{border-top:.5px solid var(--separator);}
+.qfront{white-space:pre-wrap;word-break:break-word;font-size:17px;}
+.answer-box{border-top:.5px solid var(--separator);margin-top:16px;padding-top:14px;}
+.answer-box .ans{font-weight:600;font-size:17px;margin-top:6px;}
+.result-label{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:600;}
+.expl{white-space:pre-wrap;word-break:break-word;font-size:16px;margin-top:8px;}
+.opt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:10px;}
 .opt-btn{
-  border:none;border-radius:12px;background:var(--card);color:var(--text);
-  font-size:24px;font-weight:700;padding:14px 0;
+  border:none;border-radius:12px;background:var(--opt-bg);color:var(--label);
+  font-size:22px;font-weight:600;padding:12px 4px;cursor:pointer;width:100%;
 }
 .opt-btn.correct{background:var(--green);color:#fff;}
 .opt-btn.wrongpick{background:var(--red);color:#fff;}
 .opt-btn:disabled{cursor:default;}
-.quiz-bottom{
-  background:rgba(22,22,24,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--sep);padding:10px 16px calc(10px + env(safe-area-inset-bottom));
-  margin:0 -16px;
+.star-btn{
+  background:none;border:none;padding:0;width:44px;height:44px;flex:none;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
 }
-main.quiz-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:0;}
-#quizRoot{display:flex;flex-direction:column;flex:1;min-height:0;}
-.quiz-scroll{flex:1;overflow-y:auto;min-height:0;}
-.quiz-bottom .util-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
-.star-btn{font-size:27px;background:none;border:none;padding:2px 8px;line-height:1;}
+.star-btn.small{width:36px;height:36px;}
+.hand-btn{
+  background:none;border:none;color:var(--accent);display:flex;align-items:center;gap:4px;
+  font-size:15px;padding:6px 4px;cursor:pointer;white-space:nowrap;
+}
 .btn-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
-.switch{position:relative;width:50px;height:30px;flex:none;}
-.switch input{opacity:0;width:0;height:0;}
-.switch .track{position:absolute;inset:0;background:rgba(120,120,128,.32);border-radius:999px;transition:.2s;}
-.switch .track:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.4);}
-.switch input:checked + .track{background:var(--green);}
-.switch input:checked + .track:before{transform:translateX(20px);}
-.disc{border-bottom:1px solid var(--sep);}
-.disc:last-child{border-bottom:none;}
-.disc-head{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;padding:12px 0;font-size:16px;text-align:left;color:var(--text);}
-.disc-head .val{margin-left:auto;color:var(--sub);font-size:15px;}
-.disc-head .chev{color:var(--faint);font-size:13px;}
-.disc-body{padding:0 0 12px;}
-input[type="text"],input[type="number"],textarea,select{
-  font:inherit;color:var(--text);background:var(--tertiary);border:none;border-radius:9px;
-  padding:8px 10px;min-height:40px;
-}
-input[type="number"]{width:76px;text-align:right;}
-textarea{width:100%;min-height:74px;resize:vertical;}
-select{min-width:0;}
-.num-row{display:flex;align-items:center;gap:8px;padding:6px 0;}
-.num-row .lbl{width:64px;flex:none;}
-.stepper{display:inline-flex;border:1px solid var(--sep);border-radius:9px;overflow:hidden;}
-.stepper button{width:38px;height:40px;border:none;background:rgba(120,120,128,.18);color:var(--text);font-size:18px;}
-.stepper button:active{background:var(--fill-strong);}
-input[type="range"]{flex:1;accent-color:var(--accent);}
-.seg{display:flex;background:var(--tertiary);border-radius:10px;padding:2px;margin-bottom:14px;}
-.seg button{flex:1;border:none;background:transparent;padding:7px 0;border-radius:8px;font-size:15px;color:var(--text);}
-.seg button.on{background:#636366;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.4);}
-#tabbar{
-  position:fixed;left:50%;transform:translateX(-50%);
-  width:calc(100% - 32px);max-width:648px;
-  bottom:calc(10px + env(safe-area-inset-bottom));
-  background:rgba(30,30,32,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-  border:1px solid rgba(255,255,255,.09);border-radius:999px;display:none;z-index:30;
-  box-shadow:0 10px 30px rgba(0,0,0,.5);
-}
-#tabbar.show{display:block;}
-#tabbar .inner{display:flex;padding:5px;}
-#tabbar button{
-  flex:1;border:none;background:none;padding:7px 0 8px;font-size:12px;color:var(--sub);border-radius:999px;
-  display:flex;flex-direction:column;align-items:center;gap:2px;
-}
-#tabbar button .ic{font-size:21px;line-height:1;}
-#tabbar button.on{color:#fff;font-weight:600;background:rgba(120,120,128,.32);}
-.checkbox{width:24px;height:24px;border-radius:50%;border:2px solid var(--faint);flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;}
-.checkbox.on{background:var(--accent);border-color:var(--accent);}
-.bar-track{height:6px;background:rgba(120,120,128,.24);border-radius:3px;overflow:hidden;}
-.bar-fill{height:100%;background:var(--accent);border-radius:3px;}
-.modal-overlay{
-  position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;
-  align-items:flex-end;justify-content:center;
-}
-.modal-card{
-  background:var(--card);color:var(--text);width:100%;max-width:680px;max-height:88dvh;overflow-y:auto;
-  border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
-}
-.modal-card h3{margin:2px 0 12px;font-size:17px;}
-.modal-card .field{margin-bottom:12px;}
-.modal-card label.flabel{display:block;font-size:13px;color:var(--sub);margin-bottom:4px;}
-.sheet-btn{display:block;width:100%;text-align:center;padding:13px;border:none;background:none;font-size:16.5px;border-bottom:1px solid var(--sep);color:var(--text);}
-.sheet-btn:last-child{border-bottom:none;}
-.sheet-btn.danger{color:var(--red);}
-#toast{
-  position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);
-  background:rgba(52,52,56,.95);color:#fff;padding:10px 18px;border-radius:999px;font-size:14.5px;
-  opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:88vw;text-align:center;
-}
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
-.empty{padding:44px 20px;text-align:center;color:var(--sub);}
-.empty .big-ic{font-size:42px;margin-bottom:8px;}
-.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-canvas#chart{width:100%;height:190px;display:block;}
-.kv-num{font-weight:700;}
-a{color:var(--accent);}
-/* v1.3: 画面下に固定するバー（出題設定のスタート／セクションのリスト作成） */
-.fixedbar{
-  position:fixed;left:50%;transform:translateX(-50%);z-index:25;
-  width:calc(100% - 32px);max-width:648px;
-  bottom:calc(10px + env(safe-area-inset-bottom));
-  background:rgba(30,30,32,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px;
-  box-shadow:0 10px 30px rgba(0,0,0,.5);
-}
-.fixedbar .btn.big{border-radius:12px;}
-/* v1.3: 片手モード（クイズ画面の側面コラム） */
-.quiz-mainrow{display:flex;flex:1;min-height:0;}
-.side-col{
-  width:116px;flex:none;display:flex;flex-direction:column;gap:10px;
-  padding:8px 6px;background:rgba(22,22,24,.92);overflow-y:auto;
-}
-.side-col.left{border-right:1px solid var(--sep);}
-.side-col.right{border-left:1px solid var(--sep);}
-.side-col .opt-btn{width:100%;padding:12px 0;}
-.side-col .btn{width:100%;}
-.side-util{display:flex;align-items:center;gap:2px;}
-.side-util .star-btn{font-size:24px;padding:2px 4px;}
-.side-divider{border-top:1px solid var(--sep);}
-.group-head{display:flex;align-items:center;gap:8px;padding:10px 14px 4px;font-size:13.5px;font-weight:600;color:var(--sub);}
-.group-head .grow{flex:1;}
+.btn-row3 .btn-bd,.btn-row3 .btn-pr{width:100%;}
+/* ---------- 統計 ---------- */
+.chart-wrap{padding:14px 16px 10px;}
+.chart-bars{display:flex;align-items:flex-end;height:150px;gap:2px;}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;}
+.chart-bar{width:70%;max-width:34px;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;}
+.chart-x{display:flex;gap:2px;margin-top:5px;}
+.chart-x span{flex:1;text-align:center;font-size:10px;color:var(--secondary-label);min-width:0;white-space:nowrap;}
+.day-bar-track{height:6px;background:rgba(120,120,128,.18);border-radius:3px;overflow:hidden;}
+.day-bar-fill{height:100%;background:var(--accent);border-radius:3px;}
+.version-caption{text-align:center;font-size:12px;color:var(--tertiary-label);margin:26px 0 4px;}
+svg .onfill{stroke:var(--card);}
 </style>
 </head>
 <body>
@@ -201,8 +398,8 @@ a{color:var(--accent);}
   <main id="screen"></main>
 </div>
 <nav id="tabbar"><div class="inner">
-  <button id="tab-list"><span class="ic">☰</span>リスト</button>
-  <button id="tab-stats"><span class="ic">📊</span>統計</button>
+  <button id="tab-list"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>リスト</button>
+  <button id="tab-stats"><svg viewBox="0 0 24 24" width="25" height="25"><rect x="4" y="10" width="4.4" height="9.5" rx="1.2" fill="currentColor"/><rect x="9.8" y="4.5" width="4.4" height="15" rx="1.2" fill="currentColor"/><rect x="15.6" y="7.5" width="4.4" height="12" rx="1.2" fill="currentColor"/></svg>統計</button>
 </div></nav>
 <input type="file" id="fileInput" hidden accept=".csv,.tsv,.txt,.zip" multiple>
 <input type="file" id="jsonInput" hidden accept=".json,application/json">
@@ -821,45 +1018,167 @@ async function restoreBackupZip(buf){
   return restored;
 }
 
-// ---------- モーダル ----------
-function openModal(html){
-  $("#modalRoot").innerHTML = `<div class="modal-overlay" id="modalOverlay"><div class="modal-card">${html}</div></div>`;
-  $("#modalOverlay").addEventListener("click", e => { if (e.target.id === "modalOverlay") closeModal(); });
+// ---------- SF Symbols 風アイコン（インラインSVG） ----------
+const ICON_PATHS = {
+  chevL: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  chevR: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  ellipsisCircle: '<circle cx="12" cy="12" r="8.6"/><circle cx="7.6" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.15" fill="currentColor" stroke="none"/>',
+  checkmark: '<path d="M4.5 12.5 10 18 19.5 6.5"/>',
+  books: '<rect x="5" y="3.5" width="4.2" height="17" rx="1"/><rect x="11" y="3.5" width="4.2" height="17" rx="1"/><path d="M17.6 5.4 20.2 19.4"/>',
+  pencil: '<path d="M4 20l1.1-4.1L16.6 4.4a2.12 2.12 0 0 1 3 3L8.1 18.9z"/><path d="M14.6 6.4l3 3"/>',
+  docOnDoc: '<rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
+  stack: '<path d="M12 3.5 21 8.5l-9 5-9-5z"/><path d="M3.6 12.8 12 17.5l8.4-4.7"/><path d="M3.6 16.8 12 21.5l8.4-4.7"/>',
+  trash: '<path d="M4.5 6.5h15M9.5 6.3V4.8A1.3 1.3 0 0 1 10.8 3.5h2.4a1.3 1.3 0 0 1 1.3 1.3v1.5M6.4 6.5l.9 12.2A1.6 1.6 0 0 0 8.9 20.2h6.2a1.6 1.6 0 0 0 1.6-1.5l.9-12.2"/><path d="M10 10.5v5.5M14 10.5v5.5"/>',
+  shareUp: '<path d="M12 14.5v-10M7.8 7.6 12 3.4l4.2 4.2"/><path d="M5 13v6.2A1.3 1.3 0 0 0 6.3 20.5h11.4a1.3 1.3 0 0 0 1.3-1.3V13"/>',
+  shareDown: '<path d="M12 4.5v10M7.8 11.4 12 15.6l4.2-4.2"/><path d="M5 13v6.2A1.3 1.3 0 0 0 6.3 20.5h11.4a1.3 1.3 0 0 0 1.3-1.3V13"/>',
+  playCircle: '<circle cx="12" cy="12" r="8.8"/><path d="M10.2 8.4v7.2L16.3 12z" fill="currentColor" stroke="none"/>',
+  listNumber: '<rect x="3" y="4.4" width="2.8" height="2.8" rx=".7" fill="currentColor" stroke="none"/><rect x="3" y="10.6" width="2.8" height="2.8" rx=".7" fill="currentColor" stroke="none"/><rect x="3" y="16.8" width="2.8" height="2.8" rx=".7" fill="currentColor" stroke="none"/><path d="M9.5 6h10.5M9.5 12h10.5M9.5 18h10.5"/>',
+  listRect: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.2 9.3h8M7.2 12.3h8M7.2 15.3h5.5"/>',
+  folderGear: '<path d="M3.5 7.3A1.8 1.8 0 0 1 5.3 5.5h3.9a2 2 0 0 1 1.6.8l1.5 1.9a1 1 0 0 0 .8.4h5.6a1.8 1.8 0 0 1 1.8 1.8v6.3a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z"/><circle cx="16.8" cy="14.8" r="2.1"/>',
+  hand: '<path d="M9.3 12.2V6a1.5 1.5 0 0 1 3 0v-1.2a1.5 1.5 0 0 1 3 0V6a1.5 1.5 0 0 1 3 0v6.2a6.3 6.3 0 0 1-6.3 6.3h-.6a6.3 6.3 0 0 1-5-2.9L4.4 13a1.6 1.6 0 0 1 2.6-1.8l1 1V7.5a1.5 1.5 0 0 1 3 0"/>',
+  star: '<path d="M12 3.8l2.45 5.15 5.65.72-4.15 3.9 1.08 5.6L12 16.45l-5.03 2.72 1.08-5.6L3.9 9.67l5.65-.72z"/>'
+};
+const ICON_FILLED = {
+  starFill: '<path d="M12 3.8l2.45 5.15 5.65.72-4.15 3.9 1.08 5.6L12 16.45l-5.03 2.72 1.08-5.6L3.9 9.67l5.65-.72z"/>',
+  checkCircleFill: '<circle cx="12" cy="12" r="9.4"/><path class="onfill" d="M8.2 12.4l2.6 2.6 5-5.6" fill="none" stroke-width="2.1"/>',
+  xCircleFill: '<circle cx="12" cy="12" r="9.4"/><path class="onfill" d="M9 9l6 6M15 9l-6 6" fill="none" stroke-width="2.1"/>'
+};
+function icon(name, size){
+  size = size || 22;
+  if (ICON_FILLED[name]){
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_FILLED[name]}</svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+}
+
+// ---------- モーダル（シート／アラート／アクションシート／メニュー） ----------
+function openOverlay(html, opts){
+  opts = opts || {};
+  $("#modalRoot").innerHTML = `<div class="overlay ${opts.center ? "center" : ""} ${opts.clear ? "clear" : ""}" id="ovl">${html}</div>`;
+  const ovl = $("#ovl");
+  if (opts.dismissOnBackdrop){
+    ovl.addEventListener("click", e => { if (e.target === ovl) closeModal(); });
+  }
+  return ovl;
 }
 function closeModal(){ $("#modalRoot").innerHTML = ""; }
-function modalConfirm(title, message, okLabel){
-  return new Promise(res => {
-    openModal(`<h3>${esc(title)}</h3><p class="small">${esc(message)}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;">
-        <button class="btn block" id="mcCancel">キャンセル</button>
-        <button class="btn primary block" id="mcOk">${esc(okLabel || "OK")}</button>
-      </div>`);
-    $("#mcCancel").onclick = ()=>{ closeModal(); res(false); };
-    $("#mcOk").onclick = ()=>{ closeModal(); res(true); };
+function openSheet(html){
+  return openOverlay(`<div class="sheet"><div class="grab"></div>${html}</div>`);
+}
+function sheetNavHTML(title, actionLabel){
+  return `<div class="sheet-nav">
+    <div class="nb-side"><button class="nb-tbtn" data-sheet-cancel>キャンセル</button></div>
+    <div class="nb-title">${esc(title)}</div>
+    <div class="nb-side nb-right">${actionLabel ? `<button class="nb-tbtn bold" data-sheet-action>${esc(actionLabel)}</button>` : ""}</div>
+  </div>`;
+}
+function openAlert(o){
+  // o: {title, message, buttons: [{label, role: "cancel"|"bold"|"destructive", onClick}], stacked}
+  const btns = o.buttons.map((b, i) =>
+    `<button class="alert-btn ${b.role === "bold" ? "bold" : ""} ${b.role === "destructive" ? "destructive" : ""}" data-abtn="${i}">${esc(b.label)}</button>`).join("");
+  openOverlay(`<div class="alert">
+    ${o.title ? `<div class="alert-title">${esc(o.title)}</div>` : ""}
+    ${o.message ? `<div class="alert-msg">${esc(o.message)}</div>` : ""}
+    <div class="alert-btns ${o.stacked ? "stacked" : ""}">${btns}</div></div>`, {center: true});
+  $$("#modalRoot [data-abtn]").forEach(el => {
+    el.onclick = ()=>{
+      const b = o.buttons[Number(el.dataset.abtn)];
+      closeModal();
+      if (b.onClick) b.onClick();
+    };
   });
 }
-function modalPrompt(title, initial, placeholder){
+function modalConfirm(title, message, okLabel){
   return new Promise(res => {
-    openModal(`<h3>${esc(title)}</h3>
-      <input type="text" id="mpInput" value="${esc(initial || "")}" placeholder="${esc(placeholder || "")}" style="width:100%;">
-      <div style="display:flex;gap:10px;margin-top:14px;">
-        <button class="btn block" id="mpCancel">キャンセル</button>
-        <button class="btn primary block" id="mpOk">決定</button>
-      </div>`);
-    const inp = $("#mpInput"); inp.focus(); inp.select();
-    $("#mpCancel").onclick = ()=>{ closeModal(); res(null); };
-    $("#mpOk").onclick = ()=>{ const v = inp.value.trim(); closeModal(); res(v); };
-    inp.addEventListener("keydown", e => { if (e.key === "Enter") $("#mpOk").click(); });
+    openAlert({ title, message, buttons: [
+      { label: "キャンセル", role: "cancel", onClick: ()=>res(false) },
+      { label: okLabel || "OK", role: "bold", onClick: ()=>res(true) }
+    ]});
   });
 }
 function modalNotice(title, lines){
   return new Promise(res => {
-    openModal(`<h3>${esc(title)}</h3>
-      ${lines.map(l => `<p class="small">${esc(l)}</p>`).join("")}
-      <div style="margin-top:14px;"><button class="btn primary block" id="mnOk">OK</button></div>`);
-    $("#mnOk").onclick = ()=>{ closeModal(); res(); };
+    openAlert({ title, message: lines.join("\n"), buttons: [
+      { label: "OK", role: "bold", onClick: ()=>res() }
+    ]});
   });
 }
+// アラート形式のテキスト入力（iOS版のセクション名変更アラートと同じ形）
+function modalTextAlert(title, initial, okLabel){
+  return new Promise(res => {
+    openOverlay(`<div class="alert">
+      <div class="alert-title">${esc(title)}</div>
+      <div style="height:12px"></div>
+      <input type="text" class="alert-input" id="atInput" value="${esc(initial || "")}">
+      <div class="alert-btns">
+        <button class="alert-btn" id="atCancel">キャンセル</button>
+        <button class="alert-btn bold" id="atOk">${esc(okLabel || "保存")}</button>
+      </div></div>`, {center: true});
+    const inp = $("#atInput");
+    inp.focus(); inp.select();
+    $("#atCancel").onclick = ()=>{ closeModal(); res(null); };
+    $("#atOk").onclick = ()=>{ const v = inp.value; closeModal(); res(v); };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") $("#atOk").click(); });
+  });
+}
+// アクションシート（iOS版 confirmationDialog と同じ形）
+function openActionSheet(o){
+  // o: {title, message, buttons: [{label, role, onClick}], cancelLabel}
+  const btns = o.buttons.map((b, i) =>
+    `<button class="as-btn ${b.role === "destructive" ? "destructive" : ""}" data-asbtn="${i}">${esc(b.label)}</button>`).join("");
+  openOverlay(`<div class="as-wrap">
+    <div class="as-group">
+      <div class="as-head"><div class="as-title">${esc(o.title || "")}</div>
+      ${o.message ? `<div class="as-msg">${esc(o.message)}</div>` : ""}</div>
+      ${btns}
+    </div>
+    <button class="as-cancel" data-ascancel>${esc(o.cancelLabel || "キャンセル")}</button>
+  </div>`);
+  $$("#modalRoot [data-asbtn]").forEach(el => {
+    el.onclick = ()=>{
+      const b = o.buttons[Number(el.dataset.asbtn)];
+      closeModal();
+      if (b.onClick) b.onClick();
+    };
+  });
+  $("[data-ascancel]").onclick = closeModal;
+}
+// メニュー（iOS版 Menu と同じ形。アンカー要素の近くに出す）
+function openMenu(anchor, items){
+  // items: [{label, icon, destructive, checked, disabled, onClick}]
+  const rows = items.map((it, i) => `
+    <button class="menu-item ${it.destructive ? "destructive" : ""}" data-mi="${i}" ${it.disabled ? "disabled" : ""}>
+      ${it.checked ? `<span class="pick-check">${icon("checkmark", 17)}</span>` : ""}
+      <span>${esc(it.label)}</span>
+      ${it.icon ? `<span class="mi-ic">${icon(it.icon, 19)}</span>` : ""}
+    </button>`).join("");
+  openOverlay(`<div class="menu-card" id="menuCard">${rows}</div>`, {clear: true, dismissOnBackdrop: true});
+  const card = $("#menuCard");
+  const r = anchor.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  card.style.visibility = "hidden";
+  requestAnimationFrame(()=>{
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    let left = Math.min(Math.max(8, r.right - cw), vw - cw - 8);
+    let top = r.bottom + 6;
+    if (top + ch > vh - 8) top = Math.max(8, r.top - ch - 6);
+    card.style.left = left + "px";
+    card.style.top = top + "px";
+    card.style.visibility = "visible";
+  });
+  $$("#modalRoot [data-mi]").forEach(el => {
+    el.onclick = ()=>{
+      const it = items[Number(el.dataset.mi)];
+      closeModal();
+      if (it.onClick) it.onClick();
+    };
+  });
+}
+function showLoading(text){
+  $("#modalRoot").innerHTML = `<div class="loading-overlay"><div class="loading-card"><div class="spinner"></div><div>${esc(text || "読み込み中…")}</div></div></div>`;
+}
+function hideLoading(){ $("#modalRoot").innerHTML = ""; }
 
 // ---------- 画面遷移 ----------
 let nav = [{screen:"list"}];
@@ -879,6 +1198,8 @@ function render(){
   main.classList.toggle("quiz-mode", c.screen === "quiz" && !(typeof QZ !== "undefined" && QZ && QZ.finished));
   $("#tab-list").classList.toggle("on", c.screen === "list");
   $("#tab-stats").classList.toggle("on", c.screen === "stats");
+  main.ontouchstart = null; main.ontouchend = null;
+  main.onpointerdown = null; main.onpointerup = null;
   window.scrollTo(0, 0);
   switch(c.screen){
     case "list": renderList(main); break;
@@ -890,72 +1211,149 @@ function render(){
     case "scoped": renderScoped(main); break;
   }
 }
-function backBar(title){
-  return `<div class="topbar"><button class="icon-btn" id="btnBack" aria-label="戻る">‹</button><span class="set-name">${esc(title || "")}</span><span class="spacer"></span></div>`;
+// 戻るボタン（シェブロン）つきのインライン・ナビバー
+function navBarInline(title, rightHTML){
+  return `<header class="navbar"><div class="navbar-row">
+    <div class="nb-side"><button class="nb-back" id="btnBack">${icon("chevL", 21)}</button></div>
+    <div class="nb-title">${esc(title || "")}</div>
+    <div class="nb-side nb-right">${rightHTML || ""}</div>
+  </div></header>`;
 }
 function wireBack(){ const b = $("#btnBack"); if (b) b.onclick = goBack; }
+// 行のスワイプ操作（左スワイプでアクションボタンを出す／右スワイプは即実行も可）
+function attachSwipe(rowEl, opts){
+  const content = $(".swipe-content", rowEl);
+  if (!content) return;
+  const actions = $(".swipe-actions", rowEl);
+  const actW = actions ? actions.offsetWidth || 74 : 0;
+  let startX = null, startY = null, cur = 0, open = false;
+  const setX = x => { content.style.transform = `translateX(${x}px)`; cur = x; };
+  content.addEventListener("pointerdown", e => {
+    startX = e.clientX; startY = e.clientY;
+    content.classList.add("dragging");
+  });
+  content.addEventListener("pointermove", e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { startX = null; content.classList.remove("dragging"); setX(open ? -actW : 0); return; }
+    const base = open ? -actW : 0;
+    setX(Math.max(-actW - 24, Math.min(60, base + dx)));
+  });
+  const finish = e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    content.classList.remove("dragging");
+    startX = null;
+    if (!open && opts.onSwipeRight && dx > 70){
+      setX(0);
+      opts.onSwipeRight();
+      return;
+    }
+    if (dx < -36){ open = true; setX(-actW); }
+    else if (dx > 24){ open = false; setX(0); }
+    else setX(open ? -actW : 0);
+  };
+  content.addEventListener("pointerup", finish);
+  content.addEventListener("pointercancel", ()=>{ startX = null; content.classList.remove("dragging"); setX(open ? -actW : 0); });
+  content.addEventListener("click", e => {
+    if (open){ open = false; setX(0); e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  if (actions){
+    $$("button", actions).forEach(b => {
+      b.addEventListener("click", ()=>{ open = false; setX(0); });
+    });
+  }
+}
 </script>
 <script>
 "use strict";
-// ---------- リスト画面 ----------
+// ---------- リスト画面（iOS版 ContentView） ----------
 let listSelectMode = false;
 let listSelected = new Set();
-function setSubLine(set){
-  const d = new Date(set.createdAt);
-  const dateStr = isNaN(d) ? "" : `${d.getMonth()+1}月${d.getDate()}日`;
-  let s = `${dateStr} ・ ${set.questions.length}問`;
+function sepDiv(left){
+  return `<div style="height:1px;background:var(--separator);transform:scaleY(.5);margin-left:${left || 16}px;"></div>`;
+}
+function setCaptionHTML(set){
+  let s = `<span>全${set.questions.length}問</span>`;
   const w = wrongRemaining(set);
-  if (w > 0) s += ` ・ 間違い残り ${w}問`;
+  if (w > 0) s += `<span class="red" style="margin-left:10px;">間違い残り ${w}問</span>`;
   const st = starredCount(set);
-  if (st > 0) s += ` ・ スター ${st}問`;
+  if (st > 0) s += `<span class="orange" style="margin-left:10px;">スター ${st}問</span>`;
   return s;
 }
 function renderList(main){
   const sets = DB.sets;
-  let html = `<div class="topbar"><span class="spacer"></span>
-    ${sets.length ? `<button class="btn small" id="btnSelectMode">${listSelectMode ? "キャンセル" : "選択"}</button>` : ""}
-    <button class="btn small primary" id="btnAdd">＋ 追加</button></div>`;
-  if (listSelectMode){
-    html += `<div class="card">
-      <div class="row"><div class="grow"><strong>${listSelected.size}件 選択中</strong><div class="sub">選んだリストをまとめて新しいリストを作ります（元のリストは残ります）</div></div></div>
-      <div style="display:flex;gap:8px;padding:10px 0 6px;flex-wrap:wrap;">
-        <button class="btn" id="btnCombineAll" ${listSelected.size ? "" : "disabled"}>全部で作る</button>
-        <button class="btn" id="btnCombineWrong" ${listSelected.size ? "" : "disabled"}>間違いだけで作る</button>
-        <button class="btn" id="btnCombineStar" ${listSelected.size ? "" : "disabled"}>スターだけで作る</button>
-      </div></div>`;
-  }
-  if (!sets.length){
-    html += `<div class="card empty"><div class="big-ic">🗂️</div>
-      <div><strong>リストがありません</strong></div>
-      <p class="small">「＋ 追加」からCSVファイル（番号,表面,裏面,解説）を読み込むと、ここにリストができます。ZIPファイル（中のCSVは1つのリストにまとまり、フォルダがセクションになります）も読み込めます。</p></div>`;
-  } else {
-    html += `<div class="card flush">` + sets.map(set => `
-      <div class="row set-row" data-set="${set.id}" style="padding-left:14px;padding-right:8px;">
-        ${listSelectMode ? `<span class="checkbox ${listSelected.has(set.id) ? "on" : ""}">${listSelected.has(set.id) ? "✓" : ""}</span>` : ""}
-        <div class="grow">
-          <div class="set-name">${esc(set.name)}</div>
-          <div class="sub">${esc(setSubLine(set))}</div>
-        </div>
-        ${listSelectMode ? "" : `<button class="icon-btn" data-menu="${set.id}" aria-label="メニュー">⋯</button>`}
-      </div>`).join("") + `</div>`;
-  }
-  html += `<div class="section-label">データ</div>
-    <div class="card">
-      <div class="row"><div class="grow"><div>バックアップ（ZIP）</div><div class="sub">iOS版と共通の形式です。全リストと日次統計を1つのZIPにまとめます</div></div><button class="btn small" id="btnZipExport">書き出し</button><button class="btn small" id="btnZipImport">復元</button></div>
-      <div class="row"><div class="grow"><div>バックアップ（JSON）</div><div class="sub">Web版の従来形式です。読み込むと今のデータと置き換わります</div></div><button class="btn small" id="btnExport">書き出し</button><button class="btn small" id="btnImportJson">読み込み</button></div>
-      <div class="row"><div class="grow"><div>ホーム画面に追加</div><div class="sub">Android（Chrome）: メニュー ︙ →「ホーム画面に追加」／ iPhone（Safari）: 共有 →「ホーム画面に追加」。アプリのように起動でき、オフラインでも使えます。</div></div></div>
-      <div class="row"><div class="grow sub">データはこの端末のブラウザ内にだけ保存されます。ブラウザのデータを消すと消えるので、ときどき「書き出し」でバックアップしてください。</div></div>
+  let html = `<header class="navbar">
+    <div class="navbar-row">
+      <div class="nb-side">${sets.length ? `<button class="nb-tbtn" id="btnSelectMode">${listSelectMode ? "完了" : "選択"}</button>` : ""}</div>
+      <div class="nb-side nb-right">
+        <button class="nb-btn" id="btnMenu" aria-label="バックアップ">${icon("ellipsisCircle", 24)}</button>
+        <button class="nb-btn" id="btnAdd" aria-label="読み込む">${icon("plus", 24)}</button>
+      </div>
     </div>
-    <p class="caption" style="text-align:center;">正誤トレーナー Web版 v1.3</p>`;
+    <div class="nb-large">リスト</div>
+  </header><div class="content">`;
+  if (!sets.length){
+    html += `<div class="unavailable">
+      <div class="u-ic">${icon("books", 56)}</div>
+      <div class="u-title">問題集がありません</div>
+      <div class="u-desc">CSVファイル（番号,表面,裏面,解説）、またはCSV入りのZIPを読み込むと、アプリ内に保存されます</div>
+      <div class="u-act"><button class="btn-pr" id="btnAddEmpty">CSV / ZIPを読み込む</button></div>
+    </div>`;
+  } else {
+    html += `<div class="sect"><div class="group">` + sets.map((set, idx) => `
+      <div class="swipe-wrap">
+        ${listSelectMode ? "" : `<div class="swipe-actions"><button class="act-del" data-delset="${set.id}">削除</button></div>`}
+        <div class="swipe-content">
+          ${idx > 0 ? sepDiv(16) : ""}
+          <div class="lrow tap" data-set="${set.id}">
+            ${listSelectMode ? `<span class="sel-circle ${listSelected.has(set.id) ? "on" : ""}">${listSelected.has(set.id) ? icon("checkmark", 13) : ""}</span>` : ""}
+            <div class="grow">
+              <div class="headline clamp1">${esc(set.name)}</div>
+              <div class="caption" style="margin-top:2px;">${setCaptionHTML(set)}</div>
+            </div>
+            ${listSelectMode ? "" : `<span class="ter" style="display:flex;">${icon("chevR", 15)}</span>`}
+          </div>
+        </div>
+      </div>`).join("") + `</div></div>`;
+  }
+  html += `<div class="version-caption">正誤トレーナー Web版 v1.4</div></div>`;
+  if (listSelectMode){
+    html += `<div class="bottombar">
+      <span class="subhead">${listSelected.size}件選択中</span>
+      <span style="flex:1"></span>
+      <button class="btn-bd btn-small" id="btnCombineAll" ${listSelected.size ? "" : "disabled"}>全部で作る</button>
+      <button class="btn-bd btn-small" id="btnCombineWrong" ${listSelected.size ? "" : "disabled"}>間違いだけ</button>
+      <button class="btn-bd btn-small" id="btnCombineStar" ${listSelected.size ? "" : "disabled"}>スターだけ</button>
+    </div>`;
+  }
   main.innerHTML = html;
 
   $("#btnAdd").onclick = ()=> $("#fileInput").click();
+  const ae = $("#btnAddEmpty");
+  if (ae) ae.onclick = ()=> $("#fileInput").click();
+  $("#btnMenu").onclick = e => openBackupMenu(e.currentTarget);
   const sm = $("#btnSelectMode");
   if (sm) sm.onclick = ()=>{ listSelectMode = !listSelectMode; listSelected.clear(); render(); };
-  $$(".set-row", main).forEach(rowEl => {
-    rowEl.addEventListener("click", e => {
-      if (e.target.closest("[data-menu]")) return;
-      const id = rowEl.dataset.set;
+  $$("[data-set]", main).forEach(rowEl => {
+    const id = rowEl.dataset.set;
+    const wrap = rowEl.closest(".swipe-wrap");
+    if (!listSelectMode && wrap) attachSwipe(wrap, {});
+    let lpTimer = null, lpFired = false, startPos = null;
+    rowEl.addEventListener("pointerdown", e => {
+      startPos = {x: e.clientX, y: e.clientY};
+      if (listSelectMode) return;
+      lpTimer = setTimeout(()=>{ lpFired = true; openSetMenu(id, rowEl); }, 480);
+    });
+    rowEl.addEventListener("pointermove", e => {
+      if (startPos && (Math.abs(e.clientX - startPos.x) > 10 || Math.abs(e.clientY - startPos.y) > 10)){
+        clearTimeout(lpTimer);
+      }
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev =>
+      rowEl.addEventListener(ev, ()=> clearTimeout(lpTimer)));
+    rowEl.addEventListener("click", ()=>{
+      if (lpFired){ lpFired = false; return; }
       if (listSelectMode){
         if (listSelected.has(id)) listSelected.delete(id); else listSelected.add(id);
         render();
@@ -964,53 +1362,108 @@ function renderList(main){
       }
     });
   });
-  $$("[data-menu]", main).forEach(btn => {
-    btn.addEventListener("click", ()=> openSetMenu(btn.dataset.menu));
+  $$("[data-delset]", main).forEach(btn => {
+    btn.onclick = ()=>{ deleteSet(btn.dataset.delset); render(); };
   });
-  const combine = async (filter) => {
-    const name = await modalPrompt("新しいリストの名前", "結合セット");
-    if (name === null) return;
-    const count = combineSets(Array.from(listSelected), filter, name || "結合セット");
-    if (count > 0){
-      listSelectMode = false; listSelected.clear();
-      toast(`${count}問のリストを作りました`);
-      render();
-    } else {
-      await modalNotice("作れませんでした", ["対象の問題がありませんでした。"]);
-    }
+  const combine = filter => {
+    const ids = DB.sets.map(s => s.id).filter(id => listSelected.has(id));
+    let name, emptyMessage;
+    if (filter === "all"){ name = `まとめ（${ids.length}件）`; emptyMessage = "選択した問題集に問題がないため、リストは作りませんでした"; }
+    else if (filter === "wrong"){ name = `間違いまとめ（${ids.length}件）`; emptyMessage = "選択した問題集に、間違えた問題がまだないため、リストは作りませんでした"; }
+    else { name = `スターまとめ（${ids.length}件）`; emptyMessage = "選択した問題集に、スター付きの問題がまだないため、リストは作りませんでした"; }
+    const count = combineSets(ids, filter, name);
+    listSelectMode = false; listSelected.clear();
+    if (count > 0) modalNotice("お知らせ", [`新しい問題集「${name}」（${count}問）を作りました`]).then(()=>render());
+    else modalNotice("お知らせ", [emptyMessage]).then(()=>render());
+    render();
   };
   const ca = $("#btnCombineAll"); if (ca) ca.onclick = ()=>combine("all");
   const cw = $("#btnCombineWrong"); if (cw) cw.onclick = ()=>combine("wrong");
   const cs = $("#btnCombineStar"); if (cs) cs.onclick = ()=>combine("starred");
-  $("#btnExport").onclick = exportJSON;
-  $("#btnImportJson").onclick = ()=> $("#jsonInput").click();
-  const ze = $("#btnZipExport"); if (ze) ze.onclick = exportBackupZipFile;
-  const zi = $("#btnZipImport"); if (zi) zi.onclick = ()=> $("#zipInput").click();
 }
-function openSetMenu(id){
+function openBackupMenu(anchor){
+  openMenu(anchor, [
+    { label: "バックアップを書き出す", icon: "shareUp", disabled: !DB.sets.length, onClick: exportBackupZipFile },
+    { label: "バックアップから復元", icon: "shareDown", onClick: ()=> $("#zipInput").click() },
+    { label: "JSONで書き出す（旧形式）", onClick: exportJSON },
+    { label: "JSONを読み込む（旧形式）", onClick: ()=> $("#jsonInput").click() }
+  ]);
+}
+// 長押しメニュー（iOS版のコンテキストメニュー）
+function openSetMenu(id, anchor){
   const set = getSet(id); if (!set) return;
-  openModal(`<h3>${esc(set.name)}</h3>
-    <button class="sheet-btn" id="smRename">名前を変更</button>
-    <button class="sheet-btn" id="smDup">複製</button>
-    <button class="sheet-btn danger" id="smDelete">削除</button>
-    <button class="sheet-btn" id="smCancel">キャンセル</button>`);
-  $("#smCancel").onclick = closeModal;
-  $("#smRename").onclick = async ()=>{
-    closeModal();
-    const name = await modalPrompt("リストの名前", set.name);
-    if (name){ set.name = name; saveDB(); render(); }
+  const items = [
+    { label: "名前を変更", icon: "pencil", onClick: ()=> openRenameSheet(set) },
+    { label: "複製する", icon: "docOnDoc", onClick: ()=>{ duplicateSet(id); render(); } }
+  ];
+  if (DB.sets.length >= 2){
+    items.push({ label: "他の問題集と合わせる", icon: "stack", onClick: ()=> openMergeSheet(set) });
+  }
+  items.push({ label: "削除", icon: "trash", destructive: true, onClick: ()=>{ deleteSet(id); render(); } });
+  openMenu(anchor, items);
+}
+function openRenameSheet(set){
+  openSheet(`
+    ${sheetNavHTML("名前を変更", "保存")}
+    <div class="sheet-body">
+      <div class="sect"><div class="sect-head">問題集の名前</div>
+        <div class="group"><div class="lrow"><input type="text" class="field-plain" id="rnInput" value="${esc(set.name)}" placeholder="名前"></div></div>
+      </div>
+      <div class="sect"><div class="group"><div class="lrow"><span class="caption">元の名前: ${esc(set.name)}</span></div></div></div>
+    </div>`);
+  const inp = $("#rnInput");
+  const saveBtn = $("[data-sheet-action]");
+  const sync = ()=>{ if (saveBtn) saveBtn.disabled = inp.value.trim() === ""; };
+  inp.addEventListener("input", sync); sync();
+  $("[data-sheet-cancel]").onclick = closeModal;
+  if (saveBtn) saveBtn.onclick = ()=>{
+    const v = inp.value.trim();
+    if (!v) return;
+    set.name = v; saveDB(); closeModal(); render();
   };
-  $("#smDup").onclick = ()=>{ duplicateSet(id); closeModal(); toast("複製しました"); render(); };
-  $("#smDelete").onclick = async ()=>{
-    closeModal();
-    if (await modalConfirm("リストを削除", `「${set.name}」と、その成績データを削除します。よろしいですか？`, "削除")){
-      deleteSet(id); toast("削除しました"); render();
-    }
-  };
+}
+function openMergeSheet(source){
+  const others = DB.sets.filter(s => s.id !== source.id);
+  openSheet(`
+    ${sheetNavHTML("問題集を合わせる", "")}
+    <div class="sheet-body">
+      <div class="sect"><div class="sect-head">「${esc(source.name)}」（${source.questions.length}問）と合わせる相手</div>
+        <div class="group">${others.map((o, i) => `
+          ${i > 0 ? sepDiv(16) : ""}
+          <button class="lrow tap" data-merge="${o.id}">
+            <span class="grow"><span style="display:block;">${esc(o.name)}</span>
+            <span class="caption" style="display:block;margin-top:2px;">全${o.questions.length}問</span></span>
+            <span class="ter" style="display:flex;">${icon("chevR", 15)}</span>
+          </button>`).join("")}
+        </div>
+        <div class="sect-foot">合わせると合計 ${source.questions.length} 問＋相手の問題数の、新しい問題集ができます。</div>
+      </div>
+    </div>`);
+  $("[data-sheet-cancel]").onclick = closeModal;
+  $$("[data-merge]").forEach(btn => {
+    btn.onclick = ()=>{
+      const other = getSet(btn.dataset.merge); if (!other) return;
+      mergeTwoSets(source, other);
+      closeModal();
+      modalNotice("お知らせ", [`「${source.name}」と「${other.name}」を合わせた新しい問題集を作りました。元の2つはそのまま残っています（問題番号は先頭から振り直しました）`]).then(()=>render());
+      render();
+    };
+  });
+}
+// 2つの問題集を合わせた新しい問題集を作る（iOS版 SetStore.mergeSets の移植）
+function mergeTwoSets(a, b){
+  const sections = a.sections.slice();
+  for (const s of b.sections) if (!sections.includes(s)) sections.push(s);
+  const combined = a.questions.concat(b.questions).map((q, i)=>({
+    n: i + 1, f: q.f, b: q.b, e: q.e, sec: q.sec || null, star: !!q.star
+  }));
+  for (const q of combined) if (q.sec && !sections.includes(q.sec)) sections.push(q.sec);
+  addSet(`${a.name} + ${b.name}`, combined, sections);
 }
 // ---------- ファイル読み込み ----------
 function baseName(name){ return name.replace(/\.[^.]+$/, ""); }
 async function handleFiles(files){
+  showLoading("読み込み中…");
   const added = []; const failures = [];
   for (const file of files){
     try {
@@ -1027,7 +1480,7 @@ async function handleFiles(files){
             ? `「${item.name}」（${item.questions.length}問・${item.sections.length}セクション）を追加しました`
             : `「${item.name}」（${item.questions.length}問）を追加しました`);
         }
-        for (const f of result.failures) failures.push(`${f.name}: ${f.message}`);
+        for (const f of result.failures) failures.push(f.name);
         if (!result.sets.length && result.failures.length) throw new Error(result.failures[0].message);
       } else {
         const qs = parseCSVBytes(buf);
@@ -1039,8 +1492,14 @@ async function handleFiles(files){
       failures.push(`${file.name}: ${e.message}`);
     }
   }
-  if (added.length) toast(added.join(" "));
-  if (failures.length) await modalNotice("読み込めなかったファイル", failures);
+  hideLoading();
+  const parts = added.slice();
+  if (failures.length) parts.push("読めなかったファイル: " + failures.join("、"));
+  if (!added.length){
+    await modalNotice("読み込めませんでした", [failures[0] || "読み込めませんでした"]);
+  } else if (parts.length){
+    await modalNotice("お知らせ", parts);
+  }
   render();
 }
 function exportJSON(){
@@ -1061,13 +1520,13 @@ async function handleJSONFile(file){
     DB = normalizeDB(parsed);
     saveDB();
     listSelectMode = false; listSelected.clear();
-    toast("読み込みました");
+    SU = null;
     goRoot("list");
   } catch(e) {
     await modalNotice("読み込めませんでした", [e.message]);
   }
 }
-// ---------- バックアップZIPの書き出し・復元（iOS版 v1.18 と同じ流れ） ----------
+// ---------- バックアップZIPの書き出し・復元（iOS版と同じ流れ） ----------
 function exportBackupZipFile(){
   const data = buildBackupZip();
   if (!data){
@@ -1115,7 +1574,7 @@ async function handleBackupZipFile(file){
 </script>
 <script>
 "use strict";
-// ---------- 出題設定 ----------
+// ---------- 出題設定（iOS版 SetupView） ----------
 let SU = null;
 function newSetupState(set){
   const nums = set.questions.map(q => q.n);
@@ -1196,21 +1655,29 @@ function scopedQuestions(set, su){
 function switchHTML(id, checked){
   return `<label class="switch"><input type="checkbox" id="${id}" ${checked ? "checked" : ""}><span class="track"></span></label>`;
 }
-function discHTML(id, title, valueText, expanded, bodyHTML){
-  return `<div class="disc">
-    <button class="disc-head" data-disc="${id}"><span>${esc(title)}</span><span class="val">${esc(valueText)}</span><span class="chev">${expanded ? "▾" : "▸"}</span></button>
-    ${expanded ? `<div class="disc-body">${bodyHTML}</div>` : ""}
+function discGroupHTML(key, title, valueText, expanded, bodyHTML){
+  return `<div class="group">
+    <button class="lrow disc-head ${expanded ? "open" : ""}" data-disc="${key}">
+      <span class="grow">${esc(title)}</span>
+      <span class="val">${esc(valueText)}</span>
+      <span class="chev">${icon("chevR", 14)}</span>
+    </button>
+    ${expanded ? `<div class="disc-body" style="border-top:.5px solid var(--separator);">${bodyHTML}</div>` : ""}
   </div>`;
 }
-function numRowHTML(label, key, value, min, max){
-  return `<div class="num-row"><span class="lbl">${esc(label)}</span>
-    <input type="range" data-range="${key}" min="${min}" max="${max}" value="${value}">
-    <input type="number" data-num="${key}" value="${value}">
-    <span class="stepper"><button data-step="${key}|-1">−</button><button data-step="${key}|1">＋</button></span></div>`;
+function stepperHTML(key){
+  return `<span class="stepper"><button data-step="${key}|-1" aria-label="減らす">−</button><button data-step="${key}|1" aria-label="増やす">＋</button></span>`;
+}
+function pickRowHTML(attr, value, label, selected){
+  return `<button class="lrow tap" data-${attr}="${esc(value)}"><span class="grow">${esc(label)}</span>${selected ? `<span class="pick-check">${icon("checkmark", 16)}</span>` : ""}</button>`;
 }
 function renderSetup(main){
   const set = getSet(current().setId);
-  if (!set){ main.innerHTML = `<div class="card empty">リストが見つかりません</div>`; return; }
+  if (!set){
+    main.innerHTML = `<header class="navbar"><div class="navbar-row"></div></header>
+      <div class="unavailable"><div class="u-ic">${icon("books", 56)}</div><div class="u-title">問題集が見つかりません</div></div>`;
+    return;
+  }
   let suCreated = false;
   if (!SU || SU.setId !== set.id){ SU = newSetupState(set); applySavedSetup(set, SU); suCreated = true; }
   const su = SU;
@@ -1221,103 +1688,116 @@ function renderSetup(main){
   const fullMin = nums.length ? Math.min.apply(null, nums) : 1;
   const fullMax = nums.length ? Math.max.apply(null, nums) : 1;
   const hasUnassigned = set.questions.some(q => !q.sec);
+  const wrong = wrongRemaining(set);
+  const starred = starredCount(set);
 
-  let html = backBar(set.name);
-  html += `<div class="card">
-    <div class="row"><div class="grow"><div class="set-name">${esc(set.name)}</div>
-    <div class="sub">${esc(setSubLine(set))}</div></div></div></div>`;
-  html += `<div class="seg">
-    <button id="segQuiz" class="${su.mode === "quiz" ? "on" : ""}">出題モード</button>
-    <button id="segEdit" class="${su.mode === "edit" ? "on" : ""}">編集モード</button></div>`;
+  // iOS版はタイトル空・戻るボタン非表示（左端スワイプで戻る）
+  let html = `<header class="navbar"><div class="navbar-row"></div></header><div class="content">`;
+  html += `<div class="sect"><div class="group"><div style="padding:10px 16px;">
+    <div class="seg">
+      <button id="segQuiz" class="${su.mode === "quiz" ? "on" : ""}">出題モード</button>
+      <button id="segEdit" class="${su.mode === "edit" ? "on" : ""}">編集モード</button>
+    </div></div></div></div>`;
+  html += `<div class="sect"><div class="group"><div class="lrow vstack">
+      <div class="headline">${esc(set.name)}</div>
+      <div class="caption">全${set.questions.length}問（No.${fullMin}〜${fullMax}）</div>
+      ${wrong > 0 ? `<div class="caption red">間違い残り ${wrong}問</div>` : ""}
+      ${starred > 0 ? `<div class="caption orange">スター ${starred}問</div>` : ""}
+    </div></div></div>`;
 
   if (su.mode === "edit"){
-    html += `<div class="card flush">
-      <div class="row set-row" id="goQList" style="padding-left:14px;padding-right:14px;"><div class="grow">問題一覧・編集</div><span class="sub">›</span></div>
-      <div class="row set-row" id="goSections" style="padding-left:14px;padding-right:14px;"><div class="grow">セクションを管理</div><span class="sub">›</span></div>
-    </div>`;
+    html += `<div class="sect"><div class="sect-head">編集</div><div class="group">
+      <button class="lrow tap" id="goQList"><span class="accent" style="display:flex;">${icon("listRect", 22)}</span><span class="grow">問題一覧・編集</span><span class="ter" style="display:flex;">${icon("chevR", 15)}</span></button>
+      <button class="lrow tap" id="goSections"><span class="accent" style="display:flex;">${icon("folderGear", 22)}</span><span class="grow">セクションを管理</span><span class="ter" style="display:flex;">${icon("chevR", 15)}</span></button>
+    </div></div>`;
+    html += `</div>`;
     main.innerHTML = html;
-    wireBack();
-    $("#segQuiz").onclick = ()=>{ su.mode = "quiz"; render(); };
-    $("#segEdit").onclick = ()=>{ su.mode = "edit"; render(); };
+    wireSetupCommon(main, set, su);
     $("#goQList").onclick = ()=> navigate("qlist", set.id);
     $("#goSections").onclick = ()=> navigate("sections", set.id);
     return;
   }
 
   // 前回の続き（保存されたセッションがあり、進捗があるときだけ表示。iOS版 v1.19 と同じ）
-  let body = "";
   const savedSession = loadQuizSession();
   const resumeInfo = (savedSession && savedSession.setId === set.id &&
     (Object.keys(savedSession.results || {}).length > 0 || (savedSession.index || 0) > 0))
     ? buildResume(set, savedSession) : null;
   if (resumeInfo){
-    body += `<div class="card">
-      <div style="font-weight:700;padding-top:8px;">前回の続きがあります</div>
-      <div class="sub" style="padding:4px 0 2px;">${savedSession.numbers.length}問中 ${Object.keys(savedSession.results || {}).length}問回答済み ・ ${resumeInfo.index + 1}問目から再開できます</div>
-      <div style="display:flex;gap:10px;padding:8px 0 10px;">
-        <button class="btn primary" id="btnResume">続きから再開</button>
-        <button class="btn red-outline" id="btnDiscardSession">破棄する</button>
-      </div></div>`;
+    html += `<div class="sect"><div class="group"><div class="lrow vstack" style="gap:8px;">
+      <div style="display:flex;align-items:center;gap:6px;"><span class="accent" style="display:flex;">${icon("playCircle", 20)}</span><span class="headline">前回の続きがあります</span></div>
+      <div class="caption">${savedSession.numbers.length}問中 ${Object.keys(savedSession.results || {}).length}問回答済み ・ ${resumeInfo.index + 1}問目から再開できます</div>
+      <div style="display:flex;gap:10px;padding:2px 0;">
+        <button class="btn-pr" id="btnResume">続きから再開</button>
+        <button class="btn-bd destructive" id="btnDiscardSession">破棄する</button>
+      </div>
+    </div></div></div>`;
   }
 
   // 絞り込み（スター）
-  body += `<div class="card">`;
-  body += `<div class="row"><div class="grow">スター付きのみ</div>${switchHTML("swStar", su.starOnly)}</div>`;
+  let starBody = `<div class="lrow"><span class="grow">スター付きのみ</span>${switchHTML("swStar", su.starOnly)}</div>`;
   if (su.starOnly && !set.questions.some(q => q.star && matchesSection(su, q)))
-    body += `<div class="caption" style="padding-bottom:10px;">スター付きの問題はまだありません</div>`;
-  body += `</div>`;
+    starBody += `<div class="lrow"><span class="caption">スター付きの問題はまだありません</span></div>`;
+  html += `<div class="sect"><div class="sect-head">絞り込み</div><div class="group">${starBody}</div></div>`;
+
+  // 値で絞り込む
+  const valBody = `
+    <div class="lrow"><span class="grow">値で絞り込む</span>${switchHTML("swValue", su.vOn)}</div>
+    <div class="lrow"><span class="grow">最小値</span><input type="text" inputmode="numeric" class="field-inline" data-num="vMin" value="${su.vMin}">${stepperHTML("vMin")}</div>
+    <div class="lrow"><span class="grow">最大値</span><input type="text" inputmode="numeric" class="field-inline" data-num="vMax" value="${su.vMax}">${stepperHTML("vMax")}</div>
+    ${su.vOn && !set.questions.some(q => matchesSection(su, q) && statOf(set, q.n).score >= su.vMin && statOf(set, q.n).score <= su.vMax) ? `<div class="lrow"><span class="caption">その範囲の値の問題はまだありません</span></div>` : ""}`;
+  html += `<div class="sect">${discGroupHTML("value", "値で絞り込む", su.vOn ? `${su.vMin}〜${su.vMax}` : "オフ", su.expValue, valBody)}</div>`;
 
   // セクションで絞り込む（階層がある場合は大分類→セクションの2段。iOS版 v1.17 と同じ）
   if (set.sections.length){
-    const cur = sectionSummaryText(su);
     const hier = hasHierarchy(set);
-    let rows = [];
+    let rows = "";
     if (hier){
-      rows.push(`<div class="section-label" style="margin:8px 2px 2px;">大分類</div>`);
-      rows.push(`<div class="row set-row" data-group=""><div class="grow">すべて</div>${su.secGroup === "" ? "<span>✓</span>" : ""}</div>`);
+      rows += pickRowHTML("group", "", "すべて", su.secGroup === "");
       for (const g of sectionGroupsOf(set))
-        rows.push(`<div class="row set-row" data-group="${esc(g)}"><div class="grow">${esc(g)}</div>${su.secGroup === g ? "<span>✓</span>" : ""}</div>`);
+        rows += pickRowHTML("group", g, g, su.secGroup === g);
       if (hasUnassigned)
-        rows.push(`<div class="row set-row" data-group="__unassigned__"><div class="grow">未分類</div>${su.secGroup === "__unassigned__" ? "<span>✓</span>" : ""}</div>`);
+        rows += pickRowHTML("group", "__unassigned__", "未分類", su.secGroup === "__unassigned__");
     }
     if (su.secGroup !== "__unassigned__"){
-      if (hier) rows.push(`<div class="section-label" style="margin:12px 2px 2px;">セクション</div>`);
-      rows.push(`<div class="row set-row" data-sec=""><div class="grow">すべて</div>${su.secFilter === "" ? "<span>✓</span>" : ""}</div>`);
+      rows += pickRowHTML("sec", "", "すべて", su.secFilter === "");
       for (const name of sectionsInGroup(set, su.secGroup))
-        rows.push(`<div class="row set-row" data-sec="${esc(name)}"><div class="grow">${esc(name)}</div>${su.secFilter === name ? "<span>✓</span>" : ""}</div>`);
+        rows += pickRowHTML("sec", name, name, su.secFilter === name);
       if (su.secGroup === "" && hasUnassigned)
-        rows.push(`<div class="row set-row" data-sec="__unassigned__"><div class="grow">未分類</div>${su.secFilter === "__unassigned__" ? "<span>✓</span>" : ""}</div>`);
+        rows += pickRowHTML("sec", "__unassigned__", "未分類", su.secFilter === "__unassigned__");
     }
-    body += `<div class="card">${discHTML("sec", "セクションで絞り込む", cur, su.expSec, rows.join(""))}</div>`;
+    html += `<div class="sect">${discGroupHTML("sec", "セクションで絞り込む", sectionSummaryText(su), su.expSec, rows)}</div>`;
   }
 
-  // 範囲指定
-  body += `<div class="card">${discHTML("range", "範囲指定", `${su.rMin}〜${su.rMax}`, su.expRange,
-    numRowHTML("開始", "rMin", su.rMin, fullMin, fullMax) + numRowHTML("終了", "rMax", su.rMax, fullMin, fullMax))}</div>`;
+  // 範囲（問題番号）
+  const rangeRow = (label, key, value) => `
+    <div class="lrow vstack" style="gap:4px;">
+      <div style="display:flex;align-items:center;width:100%;gap:8px;">
+        <span class="grow">${label}</span><span class="sec">No.</span>
+        <input type="text" inputmode="numeric" class="field-inline" data-num="${key}" value="${value}">${stepperHTML(key)}
+      </div>
+      ${fullMin < fullMax ? `<input type="range" data-range="${key}" min="${fullMin}" max="${fullMax}" step="1" value="${value}">` : ""}
+    </div>`;
+  html += `<div class="sect">${discGroupHTML("range", "範囲（問題番号）", `No.${su.rMin}〜${su.rMax}`, su.expRange,
+    rangeRow("開始", "rMin", su.rMin) + rangeRow("終了", "rMax", su.rMax))}</div>`;
 
-  // 値で絞り込む
-  const valBody = `<div class="row"><div class="grow">値で絞り込む</div>${switchHTML("swValue", su.vOn)}</div>
-    <div class="num-row"><span class="lbl">最小値</span>
-      <input type="number" data-num="vMin" value="${su.vMin}">
-      <span class="stepper"><button data-step="vMin|-1">−</button><button data-step="vMin|1">＋</button></span></div>
-    <div class="num-row"><span class="lbl">最大値</span>
-      <input type="number" data-num="vMax" value="${su.vMax}">
-      <span class="stepper"><button data-step="vMax|-1">−</button><button data-step="vMax|1">＋</button></span></div>
-    ${su.vOn && !set.questions.some(q => matchesSection(su, q) && statOf(set, q.n).score >= su.vMin && statOf(set, q.n).score <= su.vMax) ? `<div class="caption">その範囲の値の問題はまだありません</div>` : ""}`;
-  body += `<div class="card">${discHTML("value", "値で絞り込む", su.vOn ? `${su.vMin}〜${su.vMax}` : "オフ", su.expValue, valBody)}</div>`;
+  // シャッフル
+  html += `<div class="sect"><div class="group">
+    <div class="lrow"><span class="grow">ランダムに並べ替える</span>${switchHTML("swShuffle", shuffle)}</div>
+  </div></div>`;
 
-  // シャッフル・対象一覧・開始
-  body += `<div class="card">
-    <div class="row"><div class="grow">シャッフル</div>${switchHTML("swShuffle", shuffle)}</div>
-    <div class="row set-row" id="goScoped"><div class="grow">対象の問題一覧</div><span class="sub" id="scopedCount">${scoped.length}問 ›</span></div>
-  </div>`;
-  body += `<div style="height:86px"></div>`;
-  body += `<div class="fixedbar"><button class="btn primary big" id="btnStart" ${scoped.length ? "" : "disabled"}>出題をはじめる（<span id="startCount">${scoped.length}</span>問）</button></div>`;
-  html += body;
+  // 対象の問題一覧
+  html += `<div class="sect"><div class="group">
+    <button class="lrow tap ${scoped.length ? "" : "disabled"}" id="goScoped" ${scoped.length ? "" : "disabled"}>
+      <span class="accent" style="display:flex;">${icon("listNumber", 22)}</span>
+      <span class="grow">対象の問題一覧（${scoped.length}問）</span>
+      <span class="ter" style="display:flex;">${icon("chevR", 15)}</span>
+    </button>
+  </div></div>`;
+  html += `<div style="height:96px"></div></div>`;
+  html += `<div class="bottombar"><button class="btn-pr btn-block" id="btnStart" ${scoped.length ? "" : "disabled"}>スタート（${scoped.length}問）</button></div>`;
   main.innerHTML = html;
-  wireBack();
-  $("#segQuiz").onclick = ()=>{ su.mode = "quiz"; render(); };
-  $("#segEdit").onclick = ()=>{ su.mode = "edit"; render(); };
+  wireSetupCommon(main, set, su);
 
   $$("[data-disc]", main).forEach(btn => {
     btn.onclick = ()=>{
@@ -1338,7 +1818,7 @@ function renderSetup(main){
   const br = $("#btnResume");
   if (br) br.onclick = ()=>{
     const r = buildResume(set, loadQuizSession());
-    if (!r){ toast("続きのデータが見つかりませんでした"); clearQuizSession(); render(); return; }
+    if (!r){ clearQuizSession(); render(); return; }
     initQuiz(set.id, r.questions, {index: r.index, results: r.results});
     navigate("quiz", set.id);
   };
@@ -1370,9 +1850,14 @@ function renderSetup(main){
       const pair = $(`[data-num="${sl.dataset.range}"]`, main);
       if (pair) pair.value = su[sl.dataset.range];
       const now = scopedQuestions(set, su).length;
-      const sc1 = $("#startCount"); if (sc1) sc1.textContent = now;
-      const sc2 = $("#scopedCount"); if (sc2) sc2.textContent = `${now}問 ›`;
-      const bs = $("#btnStart"); if (bs) bs.disabled = now === 0;
+      const bs = $("#btnStart");
+      if (bs){ bs.disabled = now === 0; bs.textContent = `スタート（${now}問）`; }
+      const gs = $("#goScoped");
+      if (gs){
+        gs.classList.toggle("disabled", now === 0);
+        gs.disabled = now === 0;
+        const grow = $(".grow", gs); if (grow) grow.textContent = `対象の問題一覧（${now}問）`;
+      }
     };
     sl.onchange = ()=> render();
   });
@@ -1383,7 +1868,8 @@ function renderSetup(main){
       clampSu(); render();
     };
   });
-  $("#goScoped").onclick = ()=> navigate("scoped", set.id);
+  const gs2 = $("#goScoped");
+  if (gs2) gs2.onclick = ()=> navigate("scoped", set.id);
   $("#btnStart").onclick = ()=>{
     persistSetupConditions(set, su);
     let session = scopedQuestions(set, su).slice();
@@ -1397,95 +1883,153 @@ function renderSetup(main){
     navigate("quiz", set.id);
   };
 }
-
-// ---------- 対象の問題一覧 ----------
-function questionRowHTML(set, q, opts){
-  opts = opts || {};
-  const st = statOf(set, q.n);
-  return `<div class="row" ${opts.rowAttrs || ""} style="padding-left:14px;padding-right:14px;">
-    ${opts.starBtn ? `<button class="star-btn" data-star="${q.n}" style="font-size:22px;padding:2px 4px;">${q.star ? `<span class="star-on">★</span>` : `<span class="star-off">☆</span>`}</button>` : (q.star ? `<span class="star-on">★</span>` : "")}
-    <div class="grow">
-      <div class="small"><span class="sub">No.${q.n}</span> <span class="badge-score ${scoreClass(st.score)}">${scoreText(st.score)}</span></div>
-      <div class="clamp2">${esc(q.f)}</div>
-      ${q.sec ? `<div class="caption">${esc(q.sec)}</div>` : ""}
-    </div>
-    ${opts.chevron ? `<span class="sub">›</span>` : ""}
-  </div>`;
+function wireSetupCommon(main, set, su){
+  $("#segQuiz").onclick = ()=>{ su.mode = "quiz"; render(); };
+  $("#segEdit").onclick = ()=>{ su.mode = "edit"; render(); };
+  // 左端からのスワイプで前の画面に戻る（iOS版 SetupView と同じ）
+  let tsx = null;
+  main.ontouchstart = e => { tsx = e.touches[0].clientX; };
+  main.ontouchend = e => {
+    if (tsx !== null && tsx < 24 && e.changedTouches[0].clientX - tsx > 60) goBack();
+    tsx = null;
+  };
 }
+
+// ---------- 対象の問題一覧（iOS版 ScopedQuestionListView） ----------
 function renderScoped(main){
   const set = getSet(current().setId);
-  if (!set || !SU){ main.innerHTML = `<div class="card empty">データがありません</div>`; return; }
+  if (!set || !SU){ main.innerHTML = navBarInline("対象の問題一覧") + `<div class="unavailable"><div class="u-title">データがありません</div></div>`; wireBack(); return; }
   const qs = scopedQuestions(set, SU);
-  let html = backBar("対象の問題一覧");
-  if (!qs.length) html += `<div class="card empty">対象の問題がありません</div>`;
-  else html += `<div class="card flush">` + qs.map(q => questionRowHTML(set, q)).join("") + `</div>`;
+  let html = navBarInline("対象の問題一覧");
+  html += `<div class="content"><div class="sect"><div class="sect-head">全${qs.length}問</div><div class="group">`;
+  html += qs.map(q => {
+    const st = set.stats[String(q.n)];
+    return `<div class="lrow vstack">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="caption">No.${q.n}</span>
+        ${st ? `<span class="caption2 semibold ${scoreClass(st.score)}">${scoreText(st.score)}</span>` : ""}
+        ${q.star ? `<span class="yellow" style="display:flex;">${icon("starFill", 11)}</span>` : ""}
+        ${q.sec ? `<span class="caption2 sec">${esc(q.sec)}</span>` : ""}
+      </div>
+      <div class="clamp2">${esc(q.f)}</div>
+    </div>`;
+  }).join("");
+  html += `</div></div></div>`;
   main.innerHTML = html;
   wireBack();
 }
 
-// ---------- 問題一覧・編集 ----------
+// ---------- 問題一覧・編集（iOS版 QuestionListView） ----------
 function renderQList(main){
   const set = getSet(current().setId);
-  if (!set){ main.innerHTML = `<div class="card empty">リストが見つかりません</div>`; return; }
-  let html = backBar("問題一覧・編集");
-  html += `<div class="card flush">` + set.questions.map(q => questionRowHTML(set, q, {starBtn:true, chevron:true, rowAttrs:`data-q="${q.n}"`})).join("") + `</div>`;
+  if (!set){ main.innerHTML = navBarInline("問題一覧・編集") + `<div class="unavailable"><div class="u-title">問題集が見つかりません</div></div>`; wireBack(); return; }
+  const sorted = set.questions.slice().sort((a, b) => a.n - b.n);
+  let html = navBarInline("問題一覧・編集");
+  html += `<div class="content"><div class="sect">
+    <div class="sect-head">タップで編集、右スワイプでスター、左スワイプで削除（全${set.questions.length}問）</div>
+    <div class="group">`;
+  html += sorted.map((q, idx) => {
+    const st = statOf(set, q.n);
+    return `<div class="swipe-wrap">
+      <div class="swipe-actions"><button class="act-del" data-delq="${q.n}">削除</button></div>
+      <div class="swipe-content">
+        ${idx > 0 ? sepDiv(16) : ""}
+        <div class="lrow vstack tap" data-q="${q.n}">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="caption">No.${q.n}</span>
+            ${q.star ? `<span class="yellow" style="display:flex;">${icon("starFill", 11)}</span>` : ""}
+            <span class="caption2 semibold ${scoreClass(st.score)}">${scoreText(st.score)}</span>
+          </div>
+          <div class="clamp2">${esc(q.f)}</div>
+          <div class="caption clamp1">答え：${esc(q.b)}</div>
+          ${q.sec ? `<div class="caption2 sec">セクション：${esc(q.sec)}</div>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  html += `</div></div></div>`;
   main.innerHTML = html;
   wireBack();
-  $$("[data-star]", main).forEach(btn => {
-    btn.onclick = e => {
-      e.stopPropagation();
-      const q = set.questions.find(x => x.n === Number(btn.dataset.star));
-      if (q){ q.star = !q.star; saveDB(); render(); }
-    };
-  });
   $$("[data-q]", main).forEach(rowEl => {
-    rowEl.onclick = ()=>{
-      const q = set.questions.find(x => x.n === Number(rowEl.dataset.q));
+    const wrap = rowEl.closest(".swipe-wrap");
+    const qn = Number(rowEl.dataset.q);
+    if (wrap) attachSwipe(wrap, { onSwipeRight: ()=>{
+      const q = set.questions.find(x => x.n === qn);
+      if (q){ q.star = !q.star; saveDB(); render(); }
+    }});
+    rowEl.addEventListener("click", ()=>{
+      const q = set.questions.find(x => x.n === qn);
       if (q) openQuestionEdit(set, q);
+    });
+  });
+  $$("[data-delq]", main).forEach(btn => {
+    btn.onclick = ()=>{
+      const qn = Number(btn.dataset.delq);
+      set.questions = set.questions.filter(x => x.n !== qn);
+      delete set.stats[String(qn)];
+      saveDB(); render();
     };
   });
 }
 function openQuestionEdit(set, q){
   const st = statOf(set, q.n);
-  const secOptions = [`<option value="">未分類</option>`].concat(
-    set.sections.map(s => `<option value="${esc(s)}" ${q.sec === s ? "selected" : ""}>${esc(s)}</option>`)).join("");
-  openModal(`<h3>No.${q.n} を編集</h3>
-    <div class="field"><label class="flabel">表面</label><textarea id="qeFront">${esc(q.f)}</textarea></div>
-    <div class="field"><label class="flabel">裏面</label><textarea id="qeBack" style="min-height:48px;">${esc(q.b)}</textarea></div>
-    <div class="field"><label class="flabel">解説</label><textarea id="qeExpl">${esc(q.e)}</textarea></div>
-    <div class="field"><label class="flabel">セクション</label><select id="qeSec" style="width:100%;">${secOptions}</select></div>
-    <div class="row"><div class="grow">スター</div>${switchHTML("qeStar", !!q.star)}</div>
-    <div class="row"><div class="grow">値（自動で記録されます）</div><span class="badge-score ${scoreClass(st.score)}">${scoreText(st.score)}</span></div>
-    ${st.score < 0 ? `<p class="caption">値がマイナスのため、「間違えた問題」として扱われています。</p>` : ""}
-    <div style="display:flex;gap:10px;margin-top:14px;">
-      <button class="btn danger" id="qeDelete">削除</button>
-      <span style="flex:1"></span>
-      <button class="btn" id="qeCancel">キャンセル</button>
-      <button class="btn primary" id="qeSave">保存</button>
+  let curSec = q.sec || "";
+  const secRow = (value, label) => `
+    <button class="lrow tap" data-qesec="${esc(value)}"><span class="grow">${esc(label)}</span>${curSec === value ? `<span class="pick-check">${icon("checkmark", 16)}</span>` : ""}</button>`;
+  openSheet(`
+    ${sheetNavHTML("問題を編集", "保存")}
+    <div class="sheet-body">
+      <div class="sect"><div class="sect-head">問題番号</div>
+        <div class="group"><div class="lrow"><span class="sec">No.${q.n}</span></div></div></div>
+      <div class="sect"><div class="group">
+        <div class="lrow"><span class="grow">スターを付ける</span>${switchHTML("qeStar", !!q.star)}</div>
+      </div></div>
+      <div class="sect"><div class="sect-head">状態</div><div class="group">
+        <div class="lrow"><span class="grow callout">値（正解で+1、不正解で-1）</span><span class="headline ${scoreClass(st.score)}">${scoreText(st.score)}</span></div>
+        ${st.score < 0 ? `<div class="lrow"><span class="caption">値がマイナスのため「間違えた問題」として扱われます</span></div>` : ""}
+      </div></div>
+      ${set.sections.length ? `<div class="sect"><div class="sect-head">セクション</div><div class="group" id="qeSecGroup">
+        ${secRow("", "未分類")}${set.sections.map(s => secRow(s, s)).join("")}
+      </div></div>` : ""}
+      <div class="sect"><div class="sect-head">表面（問題）</div>
+        <div class="group"><div class="lrow"><textarea class="field-plain" id="qeFront" rows="4">${esc(q.f)}</textarea></div></div></div>
+      <div class="sect"><div class="sect-head">裏面（答え）</div>
+        <div class="group"><div class="lrow"><textarea class="field-plain" id="qeBack" rows="2">${esc(q.b)}</textarea></div></div></div>
+      <div class="sect"><div class="sect-head">解説</div>
+        <div class="group"><div class="lrow"><textarea class="field-plain" id="qeExpl" rows="5">${esc(q.e)}</textarea></div></div></div>
     </div>`);
-  $("#qeCancel").onclick = closeModal;
-  $("#qeSave").onclick = ()=>{
-    q.f = $("#qeFront").value;
+  const front = $("#qeFront");
+  const saveBtn = $("[data-sheet-action]");
+  const sync = ()=>{ if (saveBtn) saveBtn.disabled = front.value.trim() === ""; };
+  front.addEventListener("input", sync); sync();
+  $$("[data-qesec]").forEach(btn => {
+    btn.onclick = ()=>{
+      curSec = btn.dataset.qesec;
+      $$("[data-qesec]").forEach(b => {
+        const chk = $(".pick-check", b);
+        if (b.dataset.qesec === curSec && !chk){
+          b.insertAdjacentHTML("beforeend", `<span class="pick-check">${icon("checkmark", 16)}</span>`);
+        } else if (b.dataset.qesec !== curSec && chk){
+          chk.remove();
+        }
+      });
+    };
+  });
+  $("[data-sheet-cancel]").onclick = closeModal;
+  if (saveBtn) saveBtn.onclick = ()=>{
+    if (front.value.trim() === "") return;
+    q.f = front.value;
     q.b = $("#qeBack").value;
     q.e = $("#qeExpl").value;
-    const sv = $("#qeSec").value;
-    q.sec = sv === "" ? null : sv;
+    q.sec = curSec === "" ? null : curSec;
     q.star = $("#qeStar").checked;
     saveDB(); closeModal(); render();
   };
-  $("#qeDelete").onclick = async ()=>{
-    closeModal();
-    if (await modalConfirm("問題を削除", `No.${q.n} を削除します。よろしいですか？`, "削除")){
-      set.questions = set.questions.filter(x => x.n !== q.n);
-      delete set.stats[String(q.n)];
-      saveDB(); render();
-    }
-  };
 }
 
-// ---------- セクション管理 ----------
-// リスト作成モードの状態（iOS版 SectionListView の selecting まわり）
+// ---------- セクションを管理（iOS版 SectionListView） ----------
 let SECSEL = { setId: null, selecting: false, checked: new Set(), includeUnassigned: false };
+let SECASSIGN = { setId: null, name: "" };
 function sectionGroupsForList(set){
   if (!hasHierarchy(set)) return [{ name: null, sections: set.sections.slice() }];
   const order = []; const map = {};
@@ -1498,153 +2042,207 @@ function sectionGroupsForList(set){
 }
 function renderSections(main){
   const set = getSet(current().setId);
-  if (!set){ main.innerHTML = `<div class="card empty">リストが見つかりません</div>`; return; }
+  if (!set){ main.innerHTML = navBarInline("セクションを管理") + `<div class="unavailable"><div class="u-title">問題集が見つかりません</div></div>`; wireBack(); return; }
   if (SECSEL.setId !== set.id) SECSEL = { setId: set.id, selecting: false, checked: new Set(), includeUnassigned: false };
+  if (SECASSIGN.setId !== set.id) SECASSIGN = { setId: set.id, name: set.sections[0] || "" };
+  if (!set.sections.includes(SECASSIGN.name)) SECASSIGN.name = set.sections[0] || "";
   const selecting = SECSEL.selecting;
   const countOf = name => set.questions.filter(q => q.sec === name).length;
   const unassigned = set.questions.filter(q => !q.sec).length;
   const checkedCount = set.questions.filter(q => q.sec ? SECSEL.checked.has(q.sec) : SECSEL.includeUnassigned).length;
-  let html = backBar("セクションを管理").replace('<span class="spacer"></span>',
-    `<span class="spacer"></span><button class="btn small" id="btnListMode">${selecting ? "キャンセル" : "リスト作成"}</button>`);
+  const nums = set.questions.map(q => q.n);
+  const fullMin = nums.length ? Math.min.apply(null, nums) : 1;
+  const fullMax = nums.length ? Math.max.apply(null, nums) : 1;
+
+  let html = navBarInline("セクションを管理",
+    `<button class="nb-tbtn" id="btnListMode">${selecting ? "キャンセル" : "リスト作成"}</button>`);
+  html += `<div class="content">`;
   if (!selecting){
-  html += `<div class="card">
-    <div class="field" style="margin-top:8px;"><label class="flabel">新しいセクション</label>
-    <input type="text" id="nsName" placeholder="セクション名" style="width:100%;"></div>
-    <div class="num-row"><span class="lbl">開始</span><input type="number" id="nsFrom" placeholder="任意">
-    <span class="lbl" style="width:40px;">終了</span><input type="number" id="nsTo" placeholder="任意"></div>
-    <p class="caption">番号の範囲を入れると、その範囲の問題が新しいセクションに入ります（任意）。</p>
-    <button class="btn primary block" id="nsAdd">追加</button>
-    <div style="height:6px"></div></div>`;
+    html += `<div class="sect"><div class="sect-head">新しいセクション</div><div class="group">
+      <div class="lrow"><input type="text" class="field-plain" id="nsName" placeholder="セクション名（例: 第1章）"></div>
+      <div class="lrow"><span class="grow caption" style="font-size:13px;color:var(--secondary-label);">番号で割り当て（任意）</span>
+        <input type="text" inputmode="numeric" class="field-inline w52" id="nsFrom" placeholder="開始">
+        <span class="sec">〜</span>
+        <input type="text" inputmode="numeric" class="field-inline w52" id="nsTo" placeholder="終了"></div>
+      <div class="lrow"><button class="row-btn" id="nsAdd" disabled>追加</button></div>
+    </div></div>`;
+    html += `<div class="sect"><div class="sect-head">番号で割り当てる</div><div class="group">`;
+    if (!set.sections.length){
+      html += `<div class="lrow"><span class="sec">先にセクションを作ってください</span></div>`;
+    } else {
+      html += `<button class="lrow tap" id="asPick"><span class="grow">セクション</span><span class="val" id="asPickVal">${esc(SECASSIGN.name)}</span><span class="ter" style="display:flex;">${icon("chevR", 15)}</span></button>
+      <div class="lrow"><span class="grow">範囲</span>
+        <input type="text" inputmode="numeric" class="field-inline w52" id="asFrom" placeholder="開始">
+        <span class="sec">〜</span>
+        <input type="text" inputmode="numeric" class="field-inline w52" id="asTo" placeholder="終了"></div>
+      <div class="lrow"><button class="row-btn" id="asGo" disabled>この範囲を割り当てる</button></div>
+      <div class="lrow"><span class="caption">この問題集は No.${fullMin}〜${fullMax} です</span></div>`;
+    }
+    html += `</div></div>`;
   }
-  html += `<div class="card flush">`;
-  if (!set.sections.length) html += `<div class="row" style="padding-left:14px;"><div class="grow sub">セクションはまだありません</div></div>`;
+  // セクション一覧
+  html += `<div class="sect"><div class="sect-head">セクション一覧</div><div class="group">`;
+  let rowIdx = 0;
+  const sep = ()=> (rowIdx++ > 0 ? sepDiv(16) : "");
   if (selecting){
     for (const group of sectionGroupsForList(set)){
       if (group.name !== null){
         const allChecked = group.sections.length > 0 && group.sections.every(s => SECSEL.checked.has(s));
-        html += `<div class="group-head"><span class="grow">${esc(group.name)}</span><button class="btn small" data-gtoggle="${esc(group.name)}">${allChecked ? "解除" : "全て選択"}</button></div>`;
+        html += `${sep()}<div class="lrow"><span class="grow subhead semibold">${esc(group.name)}</span><button class="row-btn footnote" data-gtoggle="${esc(group.name)}">${allChecked ? "解除" : "全て選択"}</button></div>`;
       }
       for (const name of group.sections){
         const on = SECSEL.checked.has(name);
-        html += `<div class="row set-row" data-check="${esc(name)}" style="padding-left:14px;padding-right:14px;">
-          <span class="checkbox ${on ? "on" : ""}">${on ? "✓" : ""}</span>
-          <div class="grow">${esc(name)}</div><span class="sub">${countOf(name)}問</span></div>`;
+        html += `${sep()}<button class="lrow tap" data-check="${esc(name)}">
+          <span class="sel-circle ${on ? "on" : ""}">${on ? icon("checkmark", 13) : ""}</span>
+          <span class="grow">${esc(name)}</span><span class="val">${countOf(name)}問</span></button>`;
       }
     }
     if (unassigned > 0){
       const on = SECSEL.includeUnassigned;
-      html += `<div class="row set-row" data-check-unassigned="1" style="padding-left:14px;padding-right:14px;">
-        <span class="checkbox ${on ? "on" : ""}">${on ? "✓" : ""}</span>
-        <div class="grow">未分類</div><span class="sub">${unassigned}問</span></div>`;
+      html += `${sep()}<button class="lrow tap" data-check-unassigned="1">
+        <span class="sel-circle ${on ? "on" : ""}">${on ? icon("checkmark", 13) : ""}</span>
+        <span class="grow">未分類</span><span class="val">${unassigned}問</span></button>`;
     }
+    if (!set.sections.length && unassigned === 0)
+      html += `<div class="lrow"><span class="sec">セクションはまだありません</span></div>`;
   } else {
     for (const name of set.sections){
-      html += `<div class="row" style="padding-left:14px;padding-right:8px;">
-        <div class="grow"><div>${esc(name)}</div><div class="sub">${countOf(name)}問</div></div>
-        <button class="btn small" data-assign="${esc(name)}">番号で割当</button>
-        <button class="icon-btn" data-ren="${esc(name)}" aria-label="名前を変更">✎</button>
-        <button class="icon-btn" data-del="${esc(name)}" aria-label="削除" style="color:var(--red);">🗑</button>
+      html += `${sep()}<div class="swipe-wrap" style="background:transparent;">
+        <div class="swipe-actions"><button class="act-blue" data-rensec="${esc(name)}">名前変更</button><button class="act-del" data-delsec="${esc(name)}">削除</button></div>
+        <div class="swipe-content">
+          <div class="lrow"><span class="grow">${esc(name)}</span><span class="val">${countOf(name)}問</span></div>
+        </div>
       </div>`;
     }
-    html += `<div class="row" style="padding-left:14px;"><div class="grow sub">未分類 ${unassigned}問</div></div>`;
+    if (unassigned > 0){
+      html += `${sep()}<div class="lrow"><span class="grow sec">未分類</span><span class="val">${unassigned}問</span></div>`;
+    }
+    if (!set.sections.length && unassigned === 0)
+      html += `<div class="lrow"><span class="sec">セクションはまだありません</span></div>`;
+  }
+  html += `</div></div>`;
+  if (!selecting){
+    html += `<div class="sect"><div class="group"><div class="lrow"><span class="caption" style="line-height:1.5;">問題をセクションへ振り分けるには、「問題一覧・編集」で問題を開き、セクションを選んでください。セクションを削除しても問題は消えず、未分類に戻ります。右上の「リスト作成」から、セクションを選んで新しい問題集を作ることもできます。</span></div></div></div>`;
   }
   html += `</div>`;
   if (selecting){
-    html += `<div style="height:76px"></div>
-    <div class="fixedbar"><div style="display:flex;align-items:center;gap:10px;">
-      <span class="small">${SECSEL.checked.size + (SECSEL.includeUnassigned ? 1 : 0)}件選択中・${checkedCount}問</span>
+    html += `<div style="height:84px"></div>
+    <div class="bottombar">
+      <span class="subhead">${SECSEL.checked.size + (SECSEL.includeUnassigned ? 1 : 0)}件選択中・${checkedCount}問</span>
       <span style="flex:1"></span>
-      <button class="btn primary" id="btnMakeList" ${checkedCount ? "" : "disabled"}>新しいリストを作成</button>
-    </div></div>`;
+      <button class="btn-bd" id="btnMakeList" style="font-weight:600;" ${checkedCount ? "" : "disabled"}>新しいリストを作成</button>
+    </div>`;
   }
   main.innerHTML = html;
   wireBack();
-  const lm = $("#btnListMode");
-  if (lm) lm.onclick = ()=>{
+  $("#btnListMode").onclick = ()=>{
     SECSEL.selecting = !SECSEL.selecting;
     if (!SECSEL.selecting){ SECSEL.checked = new Set(); SECSEL.includeUnassigned = false; }
     render();
   };
-  $$("[data-check]", main).forEach(rowEl => {
-    rowEl.onclick = ()=>{
-      const name = rowEl.dataset.check;
-      if (SECSEL.checked.has(name)) SECSEL.checked.delete(name); else SECSEL.checked.add(name);
-      render();
+  if (!selecting){
+    const nsName = $("#nsName"), nsAdd = $("#nsAdd");
+    const syncAdd = ()=>{
+      const v = nsName.value.trim();
+      nsAdd.disabled = v === "" || set.sections.includes(v);
     };
-  });
-  $$("[data-gtoggle]", main).forEach(btn => {
-    btn.onclick = ()=>{
-      const group = sectionGroupsForList(set).find(g => g.name === btn.dataset.gtoggle);
-      if (!group) return;
-      const allChecked = group.sections.every(s => SECSEL.checked.has(s));
-      for (const s of group.sections){ if (allChecked) SECSEL.checked.delete(s); else SECSEL.checked.add(s); }
-      render();
+    nsName.addEventListener("input", syncAdd);
+    nsAdd.onclick = ()=>{
+      const name = nsName.value.trim();
+      if (!name || set.sections.includes(name)) return;
+      set.sections.push(name);
+      const from = parseInt($("#nsFrom").value, 10), to = parseInt($("#nsTo").value, 10);
+      if (!isNaN(from) && !isNaN(to)) assignSectionRange(set, name, from, to);
+      saveDB(); render();
     };
-  });
-  const cua = $("[data-check-unassigned]", main);
-  if (cua) cua.onclick = ()=>{ SECSEL.includeUnassigned = !SECSEL.includeUnassigned; render(); };
-  const ml = $("#btnMakeList");
-  if (ml) ml.onclick = async ()=>{
-    const name = await modalPrompt("新しい問題集の名前", `${set.name} 抜粋`);
-    if (name === null) return;
-    const finalName = name === "" ? `${set.name} 抜粋` : name;
-    const count = createSetFromSections(set, SECSEL.checked, SECSEL.includeUnassigned, finalName);
+    const asPick = $("#asPick");
+    if (asPick) asPick.onclick = ()=>{
+      openMenu(asPick, set.sections.map(s => ({
+        label: s, checked: SECASSIGN.name === s,
+        onClick: ()=>{ SECASSIGN.name = s; render(); }
+      })));
+    };
+    const asGo = $("#asGo");
+    if (asGo){
+      const syncGo = ()=>{
+        asGo.disabled = !(parseInt($("#asFrom").value, 10) >= 0 && $("#asFrom").value.trim() !== "" &&
+                          parseInt($("#asTo").value, 10) >= 0 && $("#asTo").value.trim() !== "" && SECASSIGN.name);
+      };
+      $("#asFrom").addEventListener("input", syncGo);
+      $("#asTo").addEventListener("input", syncGo);
+      asGo.onclick = ()=>{
+        const from = parseInt($("#asFrom").value, 10), to = parseInt($("#asTo").value, 10);
+        if (isNaN(from) || isNaN(to) || !SECASSIGN.name) return;
+        assignSectionRange(set, SECASSIGN.name, from, to);
+        render();
+      };
+    }
+    $$(".swipe-wrap", main).forEach(wrap => attachSwipe(wrap, {}));
+    $$("[data-delsec]", main).forEach(btn => {
+      btn.onclick = ()=>{ deleteSection(set, btn.dataset.delsec); render(); };
+    });
+    $$("[data-rensec]", main).forEach(btn => {
+      btn.onclick = async ()=>{
+        const oldName = btn.dataset.rensec;
+        const v = await modalTextAlert("名前を変更", oldName);
+        if (v === null) return;
+        const t = v.trim();
+        if (!t || t === oldName || set.sections.includes(t)) return;
+        renameSection(set, oldName, t);
+        render();
+      };
+    });
+  } else {
+    $$("[data-check]", main).forEach(rowEl => {
+      rowEl.onclick = ()=>{
+        const name = rowEl.dataset.check;
+        if (SECSEL.checked.has(name)) SECSEL.checked.delete(name); else SECSEL.checked.add(name);
+        render();
+      };
+    });
+    $$("[data-gtoggle]", main).forEach(btn => {
+      btn.onclick = ()=>{
+        const group = sectionGroupsForList(set).find(g => g.name === btn.dataset.gtoggle);
+        if (!group) return;
+        const allChecked = group.sections.every(s => SECSEL.checked.has(s));
+        for (const s of group.sections){ if (allChecked) SECSEL.checked.delete(s); else SECSEL.checked.add(s); }
+        render();
+      };
+    });
+    const cua = $("[data-check-unassigned]", main);
+    if (cua) cua.onclick = ()=>{ SECSEL.includeUnassigned = !SECSEL.includeUnassigned; render(); };
+    const ml = $("#btnMakeList");
+    if (ml) ml.onclick = ()=> openNewListSheet(set, checkedCount);
+  }
+}
+function openNewListSheet(set, checkedCount){
+  openSheet(`
+    ${sheetNavHTML("新しいリストを作成", "作成")}
+    <div class="sheet-body">
+      <div class="sect"><div class="sect-head">新しい問題集の名前</div>
+        <div class="group"><div class="lrow"><input type="text" class="field-plain" id="nlName" value="${esc(set.name)} 抜粋" placeholder="名前"></div></div>
+      </div>
+      <div class="sect"><div class="group"><div class="lrow"><span class="caption" style="line-height:1.5;">選んだセクションの問題（${checkedCount}問）だけを抜き出した、新しい問題集を作ります。問題番号は先頭から振り直し、成績は引き継ぎません。元の問題集はそのまま残ります。</span></div></div></div>
+    </div>`);
+  const createBtn = $("[data-sheet-action]");
+  if (createBtn) createBtn.disabled = checkedCount === 0;
+  $("[data-sheet-cancel]").onclick = closeModal;
+  if (createBtn) createBtn.onclick = ()=>{
+    const raw = $("#nlName").value.trim();
+    const name = raw === "" ? `${set.name} 抜粋` : raw;
+    const count = createSetFromSections(set, SECSEL.checked, SECSEL.includeUnassigned, name);
+    closeModal();
     if (count > 0){
       SECSEL.selecting = false; SECSEL.checked = new Set(); SECSEL.includeUnassigned = false;
-      await modalNotice("作成しました", [`新しいリスト「${finalName}」（${count}問）を作成しました。「リスト」のタブにあります。`]);
+      modalNotice("作成しました", [`新しいリスト「${name}」（${count}問）を作成しました。「リスト」のタブにあります。`]).then(()=>render());
       render();
-    } else {
-      await modalNotice("作れませんでした", ["対象の問題がありませんでした。"]);
     }
   };
-  const nsAddBtn = $("#nsAdd");
-  if (nsAddBtn) nsAddBtn.onclick = ()=>{
-    const name = $("#nsName").value.trim();
-    if (!name){ toast("セクション名を入力してください"); return; }
-    if (set.sections.includes(name)){ toast("同じ名前のセクションがあります"); return; }
-    set.sections.push(name);
-    const from = parseInt($("#nsFrom").value, 10), to = parseInt($("#nsTo").value, 10);
-    if (!isNaN(from) && !isNaN(to)) assignSectionRange(set, name, from, to);
-    saveDB(); render();
-  };
-  $$("[data-assign]", main).forEach(btn => {
-    btn.onclick = async ()=>{
-      const name = btn.dataset.assign;
-      openModal(`<h3>番号で割り当てる</h3><p class="small">「${esc(name)}」に入れる問題の番号の範囲</p>
-        <div class="num-row"><span class="lbl">開始</span><input type="number" id="asFrom"></div>
-        <div class="num-row"><span class="lbl">終了</span><input type="number" id="asTo"></div>
-        <div style="display:flex;gap:10px;margin-top:14px;"><button class="btn block" id="asCancel">キャンセル</button><button class="btn primary block" id="asOk">割り当てる</button></div>`);
-      $("#asCancel").onclick = closeModal;
-      $("#asOk").onclick = ()=>{
-        const from = parseInt($("#asFrom").value, 10), to = parseInt($("#asTo").value, 10);
-        closeModal();
-        if (isNaN(from) || isNaN(to)){ toast("開始と終了の両方を入力してください"); return; }
-        assignSectionRange(set, name, from, to); render();
-      };
-    };
-  });
-  $$("[data-ren]", main).forEach(btn => {
-    btn.onclick = async ()=>{
-      const oldName = btn.dataset.ren;
-      const name = await modalPrompt("セクションの名前", oldName);
-      if (!name || name === oldName) return;
-      if (set.sections.includes(name)){ toast("同じ名前のセクションがあります"); return; }
-      renameSection(set, oldName, name); render();
-    };
-  });
-  $$("[data-del]", main).forEach(btn => {
-    btn.onclick = async ()=>{
-      const name = btn.dataset.del;
-      if (await modalConfirm("セクションを削除", `「${name}」を削除します。問題自体は削除されず、未分類に戻ります。`, "削除")){
-        deleteSection(set, name); render();
-      }
-    };
-  });
 }
 </script>
 <script>
 "use strict";
-// ---------- クイズ ----------
+// ---------- クイズ（iOS版 QuizView） ----------
 let QZ = null;
 let suppressClick = false;
 function initQuiz(setId, session, opts){
@@ -1676,37 +2274,36 @@ function quizGoBack(){
   QZ.index--; QZ.graded = false; QZ.picked = null; QZ.currentCorrect = null; render();
 }
 function openQuitDialog(){
-  openModal(`<h3>中断しますか？</h3>
-    <p class="small">「続きを保存してやめる」を選ぶと、次にこの問題集を開いたとき続きから再開できます（保存される続きは1つだけです）。</p>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
-      <button class="btn primary big" id="qqSave">続きを保存してやめる</button>
-      <button class="btn big" id="qqDiscard" style="color:var(--red);">破棄してやめる</button>
-      <button class="btn big" id="qqCancel">キャンセル</button>
-    </div>`);
-  $("#qqSave").onclick = ()=>{ persistQuizSession(); closeModal(); goBack(); };
-  $("#qqDiscard").onclick = ()=>{ clearQuizSession(); closeModal(); goBack(); };
-  $("#qqCancel").onclick = closeModal;
-}
-function openHandMenu(){
-  const cur = DB.settings.handMode || "off";
-  const mark = v => cur === v ? " ✓" : "";
-  openModal(`<h3>片手モード</h3>
-    <button class="sheet-btn" data-hand="off">オフ${mark("off")}</button>
-    <button class="sheet-btn" data-hand="right">右側${mark("right")}</button>
-    <button class="sheet-btn" data-hand="left">左側${mark("left")}</button>
-    <p class="caption" style="padding:10px 2px 2px;">オンにすると、回答ボタンが画面の端の列に移ります。出題の途中でも切り替えられ、設定は保存されます。</p>
-    <button class="sheet-btn" id="hmCancel">キャンセル</button>`);
-  $("#hmCancel").onclick = closeModal;
-  $$("[data-hand]").forEach(btn => {
-    btn.onclick = ()=>{ DB.settings.handMode = btn.dataset.hand; saveDB(); closeModal(); render(); };
+  openActionSheet({
+    title: "中断しますか？",
+    message: "「続きを保存してやめる」を選ぶと、次にこの問題集を開いたとき続きから再開できます（保存される続きは1つだけです）。",
+    buttons: [
+      { label: "続きを保存してやめる", onClick: ()=>{ persistQuizSession(); goBack(); } },
+      { label: "破棄してやめる", role: "destructive", onClick: ()=>{ clearQuizSession(); goBack(); } }
+    ]
   });
+}
+function openHandMenu(anchor){
+  const cur = DB.settings.handMode || "off";
+  const set = v => ()=>{ DB.settings.handMode = v; saveDB(); render(); };
+  openMenu(anchor, [
+    { label: "オフ", checked: cur === "off", onClick: set("off") },
+    { label: "右側", checked: cur === "right", onClick: set("right") },
+    { label: "左側", checked: cur === "left", onClick: set("left") }
+  ]);
+}
+function miniMark(ok){
+  const path = ok
+    ? '<path d="M5 12.5 10 17.5 19 7"/>'
+    : '<path d="M6 6l12 12M18 6L6 18"/>';
+  return `<span style="background:var(--${ok ? "green" : "red"});color:#fff;border-radius:50%;width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;flex:none;"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
 }
 function renderQuiz(main){
   const set = getSet(QZ ? QZ.setId : null);
-  if (!QZ || !set){ main.innerHTML = `<div class="card empty">データがありません</div>`; return; }
+  if (!QZ || !set){ main.innerHTML = `<div class="unavailable"><div class="u-title">データがありません</div></div>`; return; }
   if (QZ.finished){ renderResults(main, set); return; }
   const q = QZ.session[QZ.index];
-  if (!q){ main.innerHTML = `<div class="card empty">問題がありません</div>`; return; }
+  if (!q){ main.innerHTML = `<div class="unavailable"><div class="u-title">問題がありません</div></div>`; return; }
   persistQuizSession();
   const mode = answerMode(q);
   const score = statOf(set, q.n).score;
@@ -1715,12 +2312,11 @@ function renderQuiz(main){
   const handLabel = hand === "right" ? "右側" : (hand === "left" ? "左側" : "片手");
 
   // 問題文と（回答後の）答え・解説。通常モードと片手モードで共用する
-  let questionHTML = `<div style="margin-top:4px;padding:0 4px;">
-      <div class="qfront" style="padding:10px 0;">${esc(q.f)}</div>`;
+  let questionHTML = `<div class="qfront">${esc(q.f)}</div>`;
   if (QZ.graded){
     questionHTML += `<div class="answer-box">`;
     if (QZ.currentCorrect !== null){
-      questionHTML += `<div class="${QZ.currentCorrect ? "result-ok" : "result-ng"}">${QZ.currentCorrect ? "✓ 正解！" : "✗ 不正解"}</div>
+      questionHTML += `<div class="result-label" style="color:var(--${QZ.currentCorrect ? "green" : "red"});">${miniMark(QZ.currentCorrect)}<span>${QZ.currentCorrect ? "正解！" : "不正解"}</span></div>
         <div class="ans">正解：${esc(q.b)}</div>`;
     } else {
       questionHTML += `<div class="ans">答え：${esc(q.b)}</div>`;
@@ -1728,12 +2324,13 @@ function renderQuiz(main){
     if (q.e) questionHTML += `<div class="expl">${esc(q.e)}</div>`;
     questionHTML += `</div>`;
   }
-  questionHTML += `</div>`;
 
-  const starHTML = QZ.starred.has(q.n) ? `<span class="star-on">★</span>` : `<span class="star-off">☆</span>`;
+  const starHTML = QZ.starred.has(q.n)
+    ? `<span class="yellow" style="display:flex;">${icon("starFill", 26)}</span>`
+    : `<span class="sec" style="display:flex;">${icon("star", 26)}</span>`;
   const utilHTML = side => side
-    ? `<div class="side-util"><button class="star-btn" id="qStar">${starHTML}</button><button class="btn small" id="qQuit">やめる</button></div><div class="side-divider"></div>`
-    : `<div class="util-row"><span style="flex:1"></span><button class="star-btn" id="qStar">${starHTML}</button><button class="btn" id="qQuit">やめる</button></div>`;
+    ? `<div class="side-util"><button class="star-btn small" id="qStar">${starHTML}</button><button class="btn-bd btn-small" id="qQuit">やめる</button></div><div class="side-divider"></div>`
+    : `<div style="display:flex;align-items:center;margin-bottom:10px;"><span style="flex:1"></span><button class="star-btn" id="qStar">${starHTML}</button><button class="btn-bd" id="qQuit">やめる</button></div>`;
   // 回答ボタン。片手モードでは側面コラムに縦並び、通常モードでは下部バーに置く
   const controlsHTML = side => {
     let h = "";
@@ -1746,38 +2343,39 @@ function renderQuiz(main){
       h += side ? btns : `<div class="opt-grid">${btns}</div>`;
       const nextLabel = QZ.index + 1 < QZ.session.length ? "次の問題へ" : "結果を見る";
       if (QZ.graded){
-        h += `<button class="btn primary big" id="qNext" ${side ? "" : `style="margin-top:10px;"`}>${nextLabel}</button>`;
+        h += `<button class="btn-pr btn-block" id="qNext" ${side ? "" : `style="margin-top:10px;"`}>${nextLabel}</button>`;
       } else {
-        h += `<button class="btn big" id="qSkipReveal" ${side ? "" : `style="margin-top:10px;"`}>スキップ</button>`;
+        h += `<button class="btn-bd btn-block" id="qSkipReveal" style="font-weight:500;${side ? "" : "margin-top:10px;"}">スキップ</button>`;
       }
     } else {
       if (!QZ.graded){
-        h += `<button class="btn primary big" id="qReveal">答えと解説を見る</button>`;
+        h += `<button class="btn-pr btn-block" id="qReveal" ${side ? `style="min-height:56px;"` : ""}>答えと解説を見る</button>`;
       } else if (side){
         // 片手モードでは上から 正解／スキップ／不正解 の順（iOS版と同じ）
-        h += `<button class="btn green" id="qCorrect" style="min-height:48px;">正解</button>
-          <button class="btn" id="qSkip" style="min-height:48px;">スキップ</button>
-          <button class="btn red-outline" id="qWrong" style="min-height:48px;">不正解</button>`;
+        h += `<button class="btn-pr green" id="qCorrect" style="min-height:48px;">正解</button>
+          <button class="btn-bd" id="qSkip" style="min-height:48px;">スキップ</button>
+          <button class="btn-bd tint-red" id="qWrong" style="min-height:48px;">不正解</button>`;
       } else {
         h += `<div class="btn-row3">
-          <button class="btn red-outline" id="qWrong">不正解</button>
-          <button class="btn" id="qSkip">スキップ</button>
-          <button class="btn green" id="qCorrect">正解</button>
+          <button class="btn-bd tint-red" id="qWrong">不正解</button>
+          <button class="btn-bd" id="qSkip">スキップ</button>
+          <button class="btn-pr green" id="qCorrect">正解</button>
         </div>`;
       }
     }
     return h;
   };
 
-  let html = `<div id="quizRoot">
-    <div class="topbar" style="padding-bottom:2px;">
-      <span style="font-weight:700;">No.${q.n}</span>
-      <span class="badge-score ${scoreClass(score)}">${scoreText(score)}</span>
-      <span class="spacer"></span>
-      <button class="btn small" id="qHand">${handLabel}</button>
-      <span class="sub">${QZ.index + 1} / ${QZ.session.length}</span>
+  let html = `<header class="navbar"><div class="navbar-row"><div class="nb-title">${esc(set.name)}</div></div></header>
+  <div id="quizRoot">
+    <div class="quiz-head">
+      <span class="headline">No.${q.n}</span>
+      <span class="subhead semibold ${scoreClass(score)}">${scoreText(score)}</span>
+      <span style="flex:1"></span>
+      <button class="hand-btn" id="qHand">${icon("hand", 17)}<span>${handLabel}</span></button>
+      <span class="sec">${QZ.index + 1} / ${QZ.session.length}</span>
     </div>
-    <div class="progress"><i style="width:${QZ.session.length ? (answered / QZ.session.length * 100) : 0}%"></i></div>`;
+    <div class="quiz-progress"><i style="width:${QZ.session.length ? (answered / QZ.session.length * 100) : 0}%"></i></div>`;
   if (hand === "off"){
     html += `<div class="quiz-scroll">${questionHTML}</div>
     <div class="quiz-bottom">${utilHTML(false)}${controlsHTML(false)}</div>`;
@@ -1789,7 +2387,7 @@ function renderQuiz(main){
   main.innerHTML = html;
 
   $("#qQuit").onclick = openQuitDialog;
-  $("#qHand").onclick = openHandMenu;
+  $("#qHand").onclick = e => openHandMenu(e.currentTarget);
   $("#qStar").onclick = ()=>{
     const now = !QZ.starred.has(q.n);
     if (now) QZ.starred.add(q.n); else QZ.starred.delete(q.n);
@@ -1815,7 +2413,7 @@ function renderQuiz(main){
   const wr = $("#qWrong"); if (wr) wr.onclick = ()=>{ QZ.currentCorrect = false; QZ.results[q.n] = false; recordResult(set, q.n, false); quizNext(); };
   const cr = $("#qCorrect"); if (cr) cr.onclick = ()=>{ QZ.currentCorrect = true; QZ.results[q.n] = true; recordResult(set, q.n, true); quizNext(); };
 
-  // スワイプ：右へ＝前の問題（問題画面で開く）、左へ＝解説を見ずに次へ
+  // スワイプ：右へ＝前の問題（問題画面で開く）、左へ＝解説を見ずに次へ（iOS版と同じ）
   let dragStart = null;
   main.onpointerdown = e => { dragStart = {x: e.clientX, y: e.clientY}; };
   main.onpointerup = e => {
@@ -1832,23 +2430,27 @@ function renderResults(main, set){
   const total = Object.keys(QZ.results).length;
   const correctCount = Object.values(QZ.results).filter(Boolean).length;
   const wrong = QZ.session.filter(q => QZ.results[q.n] === false);
-  let html = `<h1 class="screen-title">結果</h1>
-    <div class="card" style="text-align:center;padding:18px 14px;">
-      <div style="font-size:24px;font-weight:800;">${correctCount} / ${total} 問正解</div>
-      ${total ? `<div class="sub">正答率 ${Math.floor(correctCount / total * 100)}%</div>` : ""}
-    </div>`;
+  let html = `<header class="navbar"><div class="navbar-row"><div class="nb-title">${esc(set.name)}</div></div></header>
+  <div class="content">
+    <div class="sect"><div class="group"><div class="lrow vstack" style="align-items:center;text-align:center;gap:6px;padding:16px;">
+      <div style="font-size:22px;font-weight:700;">${correctCount} / ${total} 問正解</div>
+      ${total ? `<div class="sec">正答率 ${Math.floor(correctCount / total * 100)}%</div>` : ""}
+    </div></div></div>`;
   if (wrong.length){
-    html += `<div class="section-label">間違えた問題（${wrong.length}問）</div><div class="card flush">` +
-      wrong.map(q => `<div class="row" style="padding-left:14px;padding-right:14px;"><div class="grow">
-        <div class="small"><span class="sub">No.${q.n}</span> ${QZ.starred.has(q.n) ? `<span class="star-on">★</span>` : ""}</div>
+    html += `<div class="sect"><div class="sect-head">間違えた問題（${wrong.length}問）</div><div class="group">` +
+      wrong.map(q => `<div class="lrow vstack">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="caption">No.${q.n}</span>
+          ${QZ.starred.has(q.n) ? `<span class="yellow" style="display:flex;">${icon("starFill", 11)}</span>` : ""}
+        </div>
         <div class="clamp2">${esc(q.f)}</div>
-        <div class="small" style="color:var(--red);">正解：${esc(q.b)}</div>
-      </div></div>`).join("") + `</div>`;
+        <div class="callout red">正解：${esc(q.b)}</div>
+      </div>`).join("") + `</div></div>`;
   }
-  html += `<div class="card">
-    ${wrong.length ? `<div class="row"><button class="btn block" id="rRetry">間違えた問題だけもう一度</button></div>` : ""}
-    <div class="row"><button class="btn primary block" id="rDone">終わる</button></div>
-  </div>`;
+  html += `<div class="sect"><div class="group">
+    ${wrong.length ? `<button class="lrow tap" id="rRetry"><span class="accent">間違えた問題だけもう一度</span></button>` : ""}
+    <button class="lrow tap" id="rDone"><span class="accent">終わる</span></button>
+  </div></div></div>`;
   main.innerHTML = html;
   main.onpointerdown = null; main.onpointerup = null;
   const rt = $("#rRetry");
@@ -1863,74 +2465,55 @@ function renderResults(main, set){
 </script>
 <script>
 "use strict";
-// ---------- 統計 ----------
+// ---------- 統計（iOS版 StatsView） ----------
 function renderStats(main){
   const daily = DB.daily;
-  const keys = Object.keys(daily).sort().reverse();
-  const total = keys.reduce((a, k)=> a + daily[k].a, 0);
-  let html = `<h1 class="screen-title">統計</h1>
-    <div class="card">
-      <div class="row"><div class="grow">統計を取る</div>${switchHTML("swStats", DB.settings.statsEnabled)}</div>
-      <div class="caption" style="padding-bottom:10px;">オンにすると、問題を解いた数が日ごとに記録されます。オフの間は記録されません。</div>
-    </div>`;
-  if (!keys.length){
-    html += `<div class="card empty">${DB.settings.statsEnabled ? "まだ記録がありません。問題を解くと、ここに日ごとの記録が出ます。" : "統計はオフです。オンにすると、その日から記録が始まります。"}</div>`;
+  const keysDesc = Object.keys(daily).sort().reverse();
+  const total = keysDesc.reduce((a, k)=> a + daily[k].a, 0);
+  const maxA = keysDesc.reduce((a, k)=> Math.max(a, daily[k].a), 0);
+  let html = `<header class="navbar"><div class="navbar-row"><div class="nb-title">統計</div></div></header>
+  <div class="content">
+    <div class="sect"><div class="group">
+      <div class="lrow"><span class="grow">統計を取る</span>${switchHTML("swStats", DB.settings.statsEnabled)}</div>
+      <div class="lrow"><span class="caption" style="line-height:1.5;">オンにすると、問題を解いた数が日ごとに記録されます。オフの間は記録されません。</span></div>
+    </div></div>`;
+  if (!keysDesc.length){
+    html += `<div class="sect"><div class="group"><div class="lrow"><span class="callout sec">${DB.settings.statsEnabled ? "まだ記録がありません。問題を解くと、ここに日ごとの記録が出ます。" : "統計はオフです。オンにすると、その日から記録が始まります。"}</span></div></div></div>`;
   } else {
-    html += `<div class="section-label">合計</div>
-      <div class="card">
-        <div class="row"><div class="grow">解いた問題数</div><span class="kv-num">${total}問</span></div>
-        <div class="row"><div class="grow">記録した日数</div><span class="kv-num">${keys.length}日</span></div>
-      </div>
-      <div class="section-label">グラフ（直近14日）</div>
-      <div class="card"><canvas id="chart"></canvas></div>
-      <div class="section-label">日ごとの記録</div>
-      <div class="card">` + keys.map(k => {
+    html += `<div class="sect"><div class="sect-head">合計</div><div class="group">
+        <div class="lrow"><span class="grow">解いた問題数</span><span class="headline">${total}問</span></div>
+        <div class="lrow"><span class="grow">記録した日数</span><span class="headline">${keysDesc.length}日</span></div>
+      </div></div>`;
+    // グラフ（古い順の直近14日分）
+    const recent = keysDesc.slice().reverse().slice(-14);
+    const bars = recent.map(k => {
+      const v = daily[k].a;
+      const h = maxA > 0 ? Math.max(2, Math.round(150 * v / maxA)) : 2;
+      return `<div class="chart-col"><div class="chart-bar" style="height:${h}px;"></div></div>`;
+    }).join("");
+    const xlabels = recent.map((k, i) => {
+      const p = k.split("-");
+      return `<span>${i % 2 === 0 ? `${Number(p[1])}/${Number(p[2])}` : ""}</span>`;
+    }).join("");
+    html += `<div class="sect"><div class="sect-head">グラフ（直近14日）</div><div class="group">
+      <div class="chart-wrap"><div class="chart-bars">${bars}</div><div class="chart-x">${xlabels}</div></div>
+    </div></div>`;
+    html += `<div class="sect"><div class="sect-head">日ごとの記録</div><div class="group">` +
+      keysDesc.map(k => {
         const d = daily[k];
-        const maxA = Math.max.apply(null, keys.map(x => daily[x].a).concat([1]));
         const pct = d.a ? Math.floor(d.c / d.a * 100) : 0;
-        return `<div style="padding:10px 0;border-bottom:1px solid var(--sep);">
-          <div class="row" style="border:none;padding:0 0 4px;"><div class="grow" style="font-weight:600;">${esc(dateLabelOf(k))}</div><span class="kv-num">${d.a}問</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${Math.round(d.a / maxA * 100)}%"></div></div>
-          <div class="caption" style="margin-top:4px;"><span style="color:var(--green);">正解 ${d.c}</span>　<span style="color:var(--red);">不正解 ${d.w}</span>　正答率 ${pct}%</div>
+        const w = maxA > 0 ? Math.round(d.a / maxA * 100) : 0;
+        return `<div class="lrow vstack" style="gap:6px;padding-top:12px;padding-bottom:12px;">
+          <div style="display:flex;width:100%;"><span class="headline grow">${esc(dateLabelOf(k))}</span><span class="headline">${d.a}問</span></div>
+          <div class="day-bar-track" style="width:100%;"><div class="day-bar-fill" style="width:${w}%;"></div></div>
+          <div class="caption"><span class="green">正解 ${d.c}</span><span style="margin-left:12px;" class="red">不正解 ${d.w}</span>${d.a ? `<span style="margin-left:12px;">正答率 ${pct}%</span>` : ""}</div>
         </div>`;
-      }).join("") + `</div>`;
+      }).join("") + `</div></div>`;
   }
+  html += `</div>`;
   main.innerHTML = html;
   const sw = $("#swStats");
   if (sw) sw.onchange = ()=>{ DB.settings.statsEnabled = sw.checked; saveDB(); render(); };
-  const canvas = $("#chart");
-  if (canvas) drawChart(canvas, daily);
-}
-function drawChart(canvas, daily){
-  const keysAsc = Object.keys(daily).sort().slice(-14);
-  if (!keysAsc.length) return;
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  const maxV = Math.max.apply(null, keysAsc.map(k => daily[k].a).concat([1]));
-  const labelH = 18, topPad = 16;
-  const chartH = h - labelH - topPad;
-  const slot = w / keysAsc.length;
-  const barW = Math.min(30, slot * 0.6);
-  ctx.textAlign = "center";
-  keysAsc.forEach((k, i)=>{
-    const v = daily[k].a;
-    const bh = Math.max(2, chartH * v / maxV);
-    const x = slot * i + (slot - barW) / 2;
-    const y = topPad + chartH - bh;
-    ctx.fillStyle = "#0a84ff";
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, 3); else ctx.rect(x, y, barW, bh);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "11px sans-serif";
-    ctx.fillText(String(v), slot * i + slot / 2, y - 3);
-    ctx.fillStyle = "rgba(235,235,245,.6)";
-    const parts = k.split("-");
-    ctx.fillText(`${Number(parts[1])}/${Number(parts[2])}`, slot * i + slot / 2, h - 4);
-  });
 }
 
 // ---------- 起動 ----------

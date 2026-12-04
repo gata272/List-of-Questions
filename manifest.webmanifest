@@ -1,5 +1,5 @@
 {
-  "background_color": "#000000",
+  "background_color": "#F2F2F7",
   "description": "CSVの問題集で学ぶ、正誤トレーナーのWeb版",
   "display": "standalone",
   "icons": [
@@ -25,5 +25,5 @@
   "scope": ".",
   "short_name": "正誤トレーナー",
   "start_url": ".",
-  "theme_color": "#000000"
+  "theme_color": "#F9F9F9"
 }
