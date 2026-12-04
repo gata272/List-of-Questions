@@ -169,6 +169,31 @@ input[type="range"]{flex:1;accent-color:var(--accent);}
 canvas#chart{width:100%;height:190px;display:block;}
 .kv-num{font-weight:700;}
 a{color:var(--accent);}
+/* v1.3: 画面下に固定するバー（出題設定のスタート／セクションのリスト作成） */
+.fixedbar{
+  position:fixed;left:50%;transform:translateX(-50%);z-index:25;
+  width:calc(100% - 32px);max-width:648px;
+  bottom:calc(10px + env(safe-area-inset-bottom));
+  background:rgba(30,30,32,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);
+}
+.fixedbar .btn.big{border-radius:12px;}
+/* v1.3: 片手モード（クイズ画面の側面コラム） */
+.quiz-mainrow{display:flex;flex:1;min-height:0;}
+.side-col{
+  width:116px;flex:none;display:flex;flex-direction:column;gap:10px;
+  padding:8px 6px;background:rgba(22,22,24,.92);overflow-y:auto;
+}
+.side-col.left{border-right:1px solid var(--sep);}
+.side-col.right{border-left:1px solid var(--sep);}
+.side-col .opt-btn{width:100%;padding:12px 0;}
+.side-col .btn{width:100%;}
+.side-util{display:flex;align-items:center;gap:2px;}
+.side-util .star-btn{font-size:24px;padding:2px 4px;}
+.side-divider{border-top:1px solid var(--sep);}
+.group-head{display:flex;align-items:center;gap:8px;padding:10px 14px 4px;font-size:13.5px;font-weight:600;color:var(--sub);}
+.group-head .grow{flex:1;}
 </style>
 </head>
 <body>
@@ -181,6 +206,7 @@ a{color:var(--accent);}
 </div></nav>
 <input type="file" id="fileInput" hidden accept=".csv,.tsv,.txt,.zip" multiple>
 <input type="file" id="jsonInput" hidden accept=".json,application/json">
+<input type="file" id="zipInput" hidden accept=".zip,application/zip">
 <div id="modalRoot"></div>
 <div id="toast"></div>
 
@@ -283,9 +309,11 @@ function questionsFromRows(rows){
     if (front.trim() === "") return;
     sequential += 1;
     const num = /^-?\d+$/.test(first) ? parseInt(first, 10) : sequential;
+    // 5列目があればセクションとして取り込む（iOS版 CSVParser と同じ。無ければ未分類）
+    const secRaw = row.length > 4 ? row[4].trim() : "";
     questions.push({
       n: num, f: front, b: row.length > 2 ? row[2] : "", e: row.length > 3 ? row[3] : "",
-      sec: null, star: false
+      sec: secRaw === "" ? null : secRaw, star: false
     });
   });
   return questions;
@@ -351,6 +379,141 @@ async function unzipEntries(data){
   return entries;
 }
 
+// ---------- セクション名まわり（iOS版 CSVParser.sectionNames の移植） ----------
+function sectionNamesOf(questions){
+  const names = [];
+  for (const q of questions){
+    if (q.sec && !names.includes(q.sec)) names.push(q.sec);
+  }
+  return names;
+}
+// セクション名の「 / 」より前が大分類（iOS版 SetupView.groupName と同じ）
+function groupNameOf(section){
+  if (!section) return "";
+  const i = section.indexOf(" / ");
+  return i < 0 ? section : section.slice(0, i);
+}
+
+// ---------- ZIP 書き出し（最小実装：無圧縮 stored、UTF-8ファイル名） ----------
+const CRC_TABLE = (()=>{
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c;
+  }
+  return table;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+// entries: [{name, data:Uint8Array}] → ZIP全体の Uint8Array
+function zipStore(entries){
+  const enc = new TextEncoder();
+  const chunks = []; const central = [];
+  let offset = 0;
+  const u16 = v => [v & 0xFF, (v >>> 8) & 0xFF];
+  const u32 = v => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+  for (const en of entries){
+    const nameBytes = enc.encode(en.name);
+    const data = en.data;
+    const crc = crc32(data);
+    const local = new Uint8Array([].concat(
+      u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
+      u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0)
+    ));
+    chunks.push(local, nameBytes, data);
+    central.push({ nameBytes, crc, size: data.length, offset });
+    offset += local.length + nameBytes.length + data.length;
+  }
+  let cdSize = 0;
+  for (const c of central){
+    const rec = new Uint8Array([].concat(
+      u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
+      u32(c.crc), u32(c.size), u32(c.size), u16(c.nameBytes.length),
+      u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset)
+    ));
+    chunks.push(rec, c.nameBytes);
+    cdSize += rec.length + c.nameBytes.length;
+  }
+  const eocd = new Uint8Array([].concat(
+    u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length),
+    u32(cdSize), u32(offset), u16(0)
+  ));
+  chunks.push(eocd);
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const c of chunks){ out.set(c, pos); pos += c.length; }
+  return out;
+}
+
+// ---------- ZIP読み込み時のセクション自動割り当て（iOS版 ZipImporter の移植） ----------
+// entries: unzipEntries の結果 [{name, data}]、zipName: ZIPのファイル名（拡張子なし）
+// 戻り値: {sets: [{name, questions, sections}], failures: [{name, message}]}
+const PATH_COLLATOR = (typeof Intl !== "undefined" && Intl.Collator)
+  ? new Intl.Collator("ja-JP", {numeric: true}) : null;
+function localizedStandardCompare(a, b){
+  if (PATH_COLLATOR) return PATH_COLLATOR.compare(a, b);
+  return a < b ? -1 : (a > b ? 1 : 0);
+}
+function planZipImport(entries, zipName){
+  const csvPaths = [];
+  for (const en of entries){
+    const path = en.name;
+    if (path.startsWith("__MACOSX/") || path.endsWith(".DS_Store")) continue;
+    const m = /\.([^.]+)$/.exec(path);
+    const ext = m ? m[1].toLowerCase() : "";
+    if (!["csv", "tsv", "txt"].includes(ext)) continue;
+    csvPaths.push(path);
+  }
+  if (!csvPaths.length) throw new Error("ZIPの中にCSVファイルが見つかりませんでした");
+  csvPaths.sort(localizedStandardCompare);
+  const byPath = {};
+  for (const en of entries) byPath[en.name] = en;
+  const parsed = []; const failures = [];
+  for (const path of csvPaths){
+    const last = path.split("/").pop();
+    const base = last.replace(/\.[^.]+$/, "");
+    const dir = path.split("/").slice(0, -1).filter(p => p !== "" && p !== "/");
+    const en = byPath[path];
+    if (!en) continue;
+    try {
+      const buf = en.data.buffer.slice(en.data.byteOffset, en.data.byteOffset + en.data.byteLength);
+      const questions = parseCSVBytes(buf);
+      parsed.push({ baseName: base, dir, questions });
+    } catch(e) {
+      failures.push({ name: base, message: e.message });
+    }
+  }
+  if (!parsed.length) return { sets: [], failures };
+  // 全部が1つのフォルダに包まれているだけなら、そのフォルダは入れ物として取り除く
+  let dirs = parsed.map(p => p.dir.slice());
+  if (dirs.every(d => d.length > 0)){
+    const first = dirs[0][0];
+    if (dirs.every(d => d[0] === first) && (first === zipName || dirs.every(d => d.length >= 2))){
+      dirs = dirs.map(d => d.slice(1));
+    }
+  }
+  const combined = parsed.length >= 2 || dirs.some(d => d.length > 0);
+  if (!combined){
+    const only = parsed[0];
+    return { sets: [{ name: only.baseName, questions: only.questions, sections: sectionNamesOf(only.questions) }], failures };
+  }
+  const all = [];
+  parsed.forEach((item, index) => {
+    const sectionName = dirs[index].length === 0 ? item.baseName : dirs[index].join(" / ");
+    for (const q of item.questions){
+      if (!q.sec) q.sec = sectionName;
+      all.push(q);
+    }
+  });
+  const renumbered = all.map((q, i) => ({ n: i + 1, f: q.f, b: q.b, e: q.e, sec: q.sec || null, star: !!q.star }));
+  return { sets: [{ name: zipName, questions: renumbered, sections: sectionNamesOf(renumbered) }], failures };
+}
+
 // ---------- 出題形式の判定（iOS版 answerMode の移植） ----------
 const CIRCLED = ["①","②","③","④","⑤","⑥"];
 function answerMode(q){
@@ -367,7 +530,7 @@ function answerMode(q){
 <script>
 "use strict";
 // ---------- データ保存（IndexedDB、使えない環境では localStorage） ----------
-let DB = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {} } };
+let DB = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {}, handMode: "off" }, session: null, setup: {} };
 let idb = null;
 function openIDB(){
   return new Promise((res, rej)=>{
@@ -378,14 +541,17 @@ function openIDB(){
   });
 }
 function normalizeDB(v){
-  const d = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {} } };
+  const d = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {}, handMode: "off" }, session: null, setup: {} };
   if (v && typeof v === "object"){
     if (Array.isArray(v.sets)) d.sets = v.sets;
     if (v.daily && typeof v.daily === "object") d.daily = v.daily;
     if (v.settings){
       d.settings.statsEnabled = !!v.settings.statsEnabled;
       if (v.settings.shuffle && typeof v.settings.shuffle === "object") d.settings.shuffle = v.settings.shuffle;
+      if (["off", "right", "left"].includes(v.settings.handMode)) d.settings.handMode = v.settings.handMode;
     }
+    if (v.session && typeof v.session === "object" && Array.isArray(v.session.numbers)) d.session = v.session;
+    if (v.setup && typeof v.setup === "object") d.setup = v.setup;
   }
   return d;
 }
@@ -430,6 +596,8 @@ function addSet(name, questions, sections){
 function deleteSet(id){
   DB.sets = DB.sets.filter(s => s.id !== id);
   if (DB.settings.shuffle) delete DB.settings.shuffle[id];
+  if (DB.setup) delete DB.setup[id];
+  if (DB.session && DB.session.setId === id) DB.session = null;
   saveDB();
 }
 function duplicateSet(id){
@@ -486,6 +654,171 @@ function renameSection(set, oldName, newName){
   if (i >= 0) set.sections[i] = newName;
   set.questions.forEach(q => { if (q.sec === oldName) q.sec = newName; });
   saveDB();
+}
+// 1つの問題集から、選んだセクションの問題だけを抜き出した新しい問題集を作る
+// （iOS版 SetStore.createSetFromSections の移植。番号は振り直し、成績は引き継がない）
+function createSetFromSections(set, sectionNames, includeUnassigned, name){
+  const raw = set.questions.filter(q => q.sec ? sectionNames.has(q.sec) : includeUnassigned);
+  if (!raw.length) return 0;
+  const combined = raw.map((q, i) => ({ n: i + 1, f: q.f, b: q.b, e: q.e, sec: q.sec || null, star: !!q.star }));
+  addSet(name, combined, sectionNamesOf(combined));
+  return combined.length;
+}
+
+// ---------- 中断したクイズの続き（保持は1件だけ。iOS版 QuizSessionStore の移植） ----------
+function saveQuizSession(session){ DB.session = session; saveDB(); }
+function loadQuizSession(){ return DB.session; }
+function clearQuizSession(){ if (DB.session){ DB.session = null; saveDB(); } }
+// 保存された続きから、再開用の {questions, index, results} を組み立てる（iOS版 SetupView の再開処理と同じ）
+function buildResume(set, saved){
+  if (!set || !saved || saved.setId !== set.id) return null;
+  const byNumber = {};
+  for (const q of set.questions) if (!(q.n in byNumber)) byNumber[q.n] = q;
+  const questions = saved.numbers.map(n => byNumber[n]).filter(Boolean);
+  if (!questions.length) return null;
+  const index = Math.min(Math.max(saved.index || 0, 0), questions.length - 1);
+  const results = {};
+  for (const k of Object.keys(saved.results || {})){
+    const n = parseInt(k, 10);
+    if (!isNaN(n)) results[n] = !!saved.results[k];
+  }
+  return { questions, index, results };
+}
+
+// ---------- バックアップZIP（iOS版 v1.18 と同じレイアウト。相互に読み書きできる） ----------
+// ZIPの中身: <問題集ID>.json（問題集本体）/ <問題集ID>.stats.json（成績）/ daily-stats.json（日次統計）
+// 問題集JSONのキーもiOS版 QuestionSetFile と同じ（number/front/back/explanation/section/starred）
+function isoNoFraction(iso){
+  const d = new Date(iso);
+  if (isNaN(d)) return "2001-01-01T00:00:00Z";
+  return d.toISOString().replace(/\.\d{3}Z$/, "Z"); // iOS版の .iso8601 は小数秒を受けないため落とす
+}
+function webSetToSetFile(set){
+  return {
+    id: set.id,
+    name: set.name,
+    importedAt: isoNoFraction(set.createdAt),
+    questions: set.questions.map(q => {
+      const o = { number: q.n, front: q.f, back: q.b, explanation: q.e };
+      if (q.sec) o.section = q.sec;
+      o.starred = !!q.star;
+      return o;
+    }),
+    sections: set.sections.slice()
+  };
+}
+function webStatsToStatsFile(set){
+  const out = {};
+  for (const k of Object.keys(set.stats || {})){
+    const st = set.stats[k];
+    const o = { correctCount: st.c || 0, wrongCount: st.w || 0 };
+    if (st.last !== null && st.last !== undefined) o.lastCorrect = !!st.last;
+    o.score = st.score || 0;
+    out[k] = o;
+  }
+  return out;
+}
+function buildBackupZip(){
+  if (!DB.sets.length) return null;
+  const enc = new TextEncoder();
+  const entries = [];
+  const sorted = DB.sets.slice().sort((a, b) => a.id < b.id ? -1 : (a.id > b.id ? 1 : 0));
+  for (const set of sorted){
+    entries.push({ name: `${set.id}.json`, data: enc.encode(JSON.stringify(webSetToSetFile(set))) });
+    if (set.stats && Object.keys(set.stats).length){
+      entries.push({ name: `${set.id}.stats.json`, data: enc.encode(JSON.stringify(webStatsToStatsFile(set))) });
+    }
+  }
+  const dailyKeys = Object.keys(DB.daily);
+  if (dailyKeys.length){
+    const daily = {};
+    for (const k of dailyKeys) daily[k] = { answered: DB.daily[k].a || 0, correct: DB.daily[k].c || 0, wrong: DB.daily[k].w || 0 };
+    entries.push({ name: "daily-stats.json", data: enc.encode(JSON.stringify(daily)) });
+  }
+  return zipStore(entries);
+}
+function decodeEntryText(data){
+  try { return new TextDecoder("utf-8", {fatal: true}).decode(data); }
+  catch(e) { return new TextDecoder("utf-8").decode(data); }
+}
+function parseSetFileJSON(text){
+  let obj = null;
+  try { obj = JSON.parse(text); } catch(e) { return null; }
+  if (!obj || typeof obj.id !== "string" || typeof obj.name !== "string" || !Array.isArray(obj.questions)) return null;
+  for (const q of obj.questions){
+    if (!q || typeof q.number !== "number" || typeof q.front !== "string" ||
+        typeof q.back !== "string" || typeof q.explanation !== "string") return null;
+  }
+  return obj;
+}
+// バックアップZIPの中にある、復元できる問題集の数を返す（書き込みはしない。iOS版 inspectBackup の移植）
+async function inspectBackupZip(buf){
+  const entries = await unzipEntries(buf);
+  let count = 0;
+  for (const en of entries){
+    const name = en.name.split("/").pop();
+    if (!name.endsWith(".json") || name.endsWith(".stats.json") || name === "daily-stats.json") continue;
+    if (parseSetFileJSON(decodeEntryText(en.data))) count++;
+  }
+  return count;
+}
+// バックアップZIPから復元する。同IDの問題集は成績ごと上書きし、新規は追加する。
+// 日次統計は日付ごとにバックアップ側で上書きして取り込む（iOS版 restoreBackup の移植）
+async function restoreBackupZip(buf){
+  const entries = await unzipEntries(buf);
+  const byName = {};
+  for (const en of entries) byName[en.name.split("/").pop()] = en;
+  let restored = 0;
+  for (const en of entries){
+    const name = en.name.split("/").pop();
+    if (name === "daily-stats.json"){
+      try {
+        const daily = JSON.parse(decodeEntryText(en.data));
+        for (const k of Object.keys(daily || {})){
+          const d = daily[k] || {};
+          DB.daily[k] = { a: d.answered || 0, c: d.correct || 0, w: d.wrong || 0 };
+        }
+      } catch(e) { /* 壊れた日次統計は読み飛ばす */ }
+      continue;
+    }
+    if (!name.endsWith(".json") || name.endsWith(".stats.json")) continue;
+    const file = parseSetFileJSON(decodeEntryText(en.data));
+    if (!file) continue;
+    let importedAt = file.importedAt;
+    if (typeof importedAt === "number"){
+      // iOS版の旧形式（2001-01-01からの秒数）にも対応する
+      importedAt = new Date((importedAt + 978307200) * 1000).toISOString();
+    } else if (typeof importedAt !== "string" || isNaN(new Date(importedAt))){
+      importedAt = new Date().toISOString();
+    }
+    const questions = file.questions.map(q => ({
+      n: q.number, f: q.front, b: q.back, e: q.explanation,
+      sec: (typeof q.section === "string" && q.section !== "") ? q.section : null,
+      star: !!q.starred
+    }));
+    const stats = {};
+    const statsEntry = byName[`${file.id}.stats.json`];
+    if (statsEntry){
+      try {
+        const raw = JSON.parse(decodeEntryText(statsEntry.data));
+        for (const k of Object.keys(raw || {})){
+          const s = raw[k] || {};
+          stats[k] = {
+            c: s.correctCount || 0, w: s.wrongCount || 0,
+            last: (s.lastCorrect === undefined ? null : !!s.lastCorrect),
+            score: s.score || 0
+          };
+        }
+      } catch(e) { /* 壊れた成績は空として扱う */ }
+    }
+    const sections = Array.isArray(file.sections) && file.sections.length ? file.sections.slice() : sectionNamesOf(questions);
+    const webSet = { id: file.id, name: file.name, createdAt: importedAt, sections, questions, stats };
+    const idx = DB.sets.findIndex(s => s.id === file.id);
+    if (idx >= 0) DB.sets[idx] = webSet; else DB.sets.push(webSet);
+    restored++;
+  }
+  if (restored > 0) saveDB();
+  return restored;
 }
 
 // ---------- モーダル ----------
@@ -594,7 +927,7 @@ function renderList(main){
   if (!sets.length){
     html += `<div class="card empty"><div class="big-ic">🗂️</div>
       <div><strong>リストがありません</strong></div>
-      <p class="small">「＋ 追加」からCSVファイル（番号,表面,裏面,解説）を読み込むと、ここにリストができます。ZIPファイル（中のCSVがそれぞれリストになります）も読み込めます。</p></div>`;
+      <p class="small">「＋ 追加」からCSVファイル（番号,表面,裏面,解説）を読み込むと、ここにリストができます。ZIPファイル（中のCSVは1つのリストにまとまり、フォルダがセクションになります）も読み込めます。</p></div>`;
   } else {
     html += `<div class="card flush">` + sets.map(set => `
       <div class="row set-row" data-set="${set.id}" style="padding-left:14px;padding-right:8px;">
@@ -608,11 +941,12 @@ function renderList(main){
   }
   html += `<div class="section-label">データ</div>
     <div class="card">
-      <div class="row"><div class="grow">バックアップ</div><button class="btn small" id="btnExport">書き出し</button><button class="btn small" id="btnImportJson">読み込み</button></div>
+      <div class="row"><div class="grow"><div>バックアップ（ZIP）</div><div class="sub">iOS版と共通の形式です。全リストと日次統計を1つのZIPにまとめます</div></div><button class="btn small" id="btnZipExport">書き出し</button><button class="btn small" id="btnZipImport">復元</button></div>
+      <div class="row"><div class="grow"><div>バックアップ（JSON）</div><div class="sub">Web版の従来形式です。読み込むと今のデータと置き換わります</div></div><button class="btn small" id="btnExport">書き出し</button><button class="btn small" id="btnImportJson">読み込み</button></div>
       <div class="row"><div class="grow"><div>ホーム画面に追加</div><div class="sub">Android（Chrome）: メニュー ︙ →「ホーム画面に追加」／ iPhone（Safari）: 共有 →「ホーム画面に追加」。アプリのように起動でき、オフラインでも使えます。</div></div></div>
       <div class="row"><div class="grow sub">データはこの端末のブラウザ内にだけ保存されます。ブラウザのデータを消すと消えるので、ときどき「書き出し」でバックアップしてください。</div></div>
     </div>
-    <p class="caption" style="text-align:center;">正誤トレーナー Web版</p>`;
+    <p class="caption" style="text-align:center;">正誤トレーナー Web版 v1.3</p>`;
   main.innerHTML = html;
 
   $("#btnAdd").onclick = ()=> $("#fileInput").click();
@@ -650,6 +984,8 @@ function renderList(main){
   const cs = $("#btnCombineStar"); if (cs) cs.onclick = ()=>combine("starred");
   $("#btnExport").onclick = exportJSON;
   $("#btnImportJson").onclick = ()=> $("#jsonInput").click();
+  const ze = $("#btnZipExport"); if (ze) ze.onclick = exportBackupZipFile;
+  const zi = $("#btnZipImport"); if (zi) zi.onclick = ()=> $("#zipInput").click();
 }
 function openSetMenu(id){
   const set = getSet(id); if (!set) return;
@@ -682,26 +1018,28 @@ async function handleFiles(files){
       const u8 = new Uint8Array(buf);
       const isZip = /\.zip$/i.test(file.name) || (u8.length >= 2 && u8[0] === 0x50 && u8[1] === 0x4B);
       if (isZip){
+        // iOS版 v1.16 と同じ：中のCSVは1つのリストにまとめ、フォルダからセクションを割り当てる
         const entries = await unzipEntries(buf);
-        const targets = entries.filter(en => /\.(csv|tsv|txt)$/i.test(en.name) && !en.name.startsWith("__MACOSX"));
-        if (!targets.length) throw new Error("ZIPの中にCSVファイルが見つかりませんでした");
-        for (const en of targets){
-          try {
-            const qs = parseCSVBytes(en.data.buffer.slice(en.data.byteOffset, en.data.byteOffset + en.data.byteLength));
-            addSet(baseName(en.name.split("/").pop()), qs);
-            added.push(en.name);
-          } catch(e) { failures.push(`${en.name}: ${e.message}`); }
+        const result = planZipImport(entries, baseName(file.name));
+        for (const item of result.sets){
+          addSet(item.name, item.questions, item.sections);
+          added.push(item.sections.length
+            ? `「${item.name}」（${item.questions.length}問・${item.sections.length}セクション）を追加しました`
+            : `「${item.name}」（${item.questions.length}問）を追加しました`);
         }
+        for (const f of result.failures) failures.push(`${f.name}: ${f.message}`);
+        if (!result.sets.length && result.failures.length) throw new Error(result.failures[0].message);
       } else {
         const qs = parseCSVBytes(buf);
-        addSet(baseName(file.name), qs);
-        added.push(file.name);
+        const name = baseName(file.name);
+        addSet(name, qs, sectionNamesOf(qs));
+        added.push(`「${name}」（${qs.length}問）を追加しました`);
       }
     } catch(e) {
       failures.push(`${file.name}: ${e.message}`);
     }
   }
-  if (added.length) toast(`${added.length}件のリストを追加しました`);
+  if (added.length) toast(added.join(" "));
   if (failures.length) await modalNotice("読み込めなかったファイル", failures);
   render();
 }
@@ -729,6 +1067,51 @@ async function handleJSONFile(file){
     await modalNotice("読み込めませんでした", [e.message]);
   }
 }
+// ---------- バックアップZIPの書き出し・復元（iOS版 v1.18 と同じ流れ） ----------
+function exportBackupZipFile(){
+  const data = buildBackupZip();
+  if (!data){
+    modalNotice("お知らせ", ["バックアップできる問題集がありません"]);
+    return;
+  }
+  const blob = new Blob([data], {type: "application/zip"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "SeigoTrainer-backup.zip";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function handleBackupZipFile(file){
+  let buf;
+  try {
+    buf = await file.arrayBuffer();
+  } catch(e) {
+    await modalNotice("読み込めませんでした", ["ファイルが読み込めませんでした"]);
+    return;
+  }
+  let count = 0;
+  try {
+    count = await inspectBackupZip(buf);
+  } catch(e) {
+    count = 0;
+  }
+  if (count === 0){
+    await modalNotice("読み込めませんでした", ["このファイルは正誤トレーナーのバックアップではないようです"]);
+    return;
+  }
+  const ok = await modalConfirm("バックアップから復元しますか？",
+    `${count}件の問題集が見つかりました。同じ問題集がすでにある場合は、成績ごとバックアップの内容で上書きされます。`, "復元する");
+  if (!ok) return;
+  try {
+    const restored = await restoreBackupZip(buf);
+    if (restored === 0) throw new Error("バックアップファイルの形式が正しくありません");
+    SU = null;
+    await modalNotice("お知らせ", [`バックアップから${restored}件の問題集を復元しました（同じ問題集は成績ごと上書きされます）`]);
+    goRoot("list");
+  } catch(e) {
+    await modalNotice("読み込めませんでした", [e.message]);
+  }
+}
 </script>
 <script>
 "use strict";
@@ -738,7 +1121,7 @@ function newSetupState(set){
   const nums = set.questions.map(q => q.n);
   return {
     setId: set.id, mode: "quiz",
-    secFilter: "",
+    secFilter: "", secGroup: "",
     rMin: nums.length ? Math.min.apply(null, nums) : 1,
     rMax: nums.length ? Math.max.apply(null, nums) : 1,
     starOnly: false,
@@ -746,10 +1129,62 @@ function newSetupState(set){
     expSec: false, expRange: false, expValue: false
   };
 }
+// 大分類（セクション名の「 / 」より前）の一覧を、登場順に重複なく並べる
+function sectionGroupsOf(set){
+  const result = [];
+  for (const s of set.sections){
+    const g = groupNameOf(s);
+    if (!result.includes(g)) result.push(g);
+  }
+  return result;
+}
+function hasHierarchy(set){ return set.sections.some(s => s.includes(" / ")); }
+function sectionsInGroup(set, group){
+  if (!group) return set.sections;
+  return set.sections.filter(s => groupNameOf(s) === group);
+}
+function sectionSummaryText(su){
+  if (su.secGroup === "__unassigned__") return "未分類";
+  if (su.secFilter) return su.secFilter === "__unassigned__" ? "未分類" : su.secFilter;
+  if (su.secGroup) return su.secGroup;
+  return "すべて";
+}
 function matchesSection(su, q){
+  // iOS版 SetupView.matchesSection と同じ：大分類→セクションの順に重ねて判定する
+  if (su.secGroup === "__unassigned__") return !q.sec;
+  if (su.secGroup){
+    if (!q.sec || groupNameOf(q.sec) !== su.secGroup) return false;
+  }
   if (su.secFilter === "") return true;
   if (su.secFilter === "__unassigned__") return !q.sec;
   return q.sec === su.secFilter;
+}
+// ---------- 出題条件の保存・復元（iOS版 v1.19 の SavedSetup と同じ項目） ----------
+function persistSetupConditions(set, su){
+  if (!DB.setup) DB.setup = {};
+  DB.setup[set.id] = {
+    starOnly: su.starOnly, valueFilterEnabled: su.vOn, valueMin: su.vMin, valueMax: su.vMax,
+    sectionFilter: su.secFilter, sectionGroup: su.secGroup, startNumber: su.rMin, endNumber: su.rMax
+  };
+  saveDB();
+}
+function applySavedSetup(set, su){
+  const saved = (DB.setup || {})[set.id];
+  if (!saved) return;
+  su.starOnly = !!saved.starOnly;
+  su.vOn = !!saved.valueFilterEnabled;
+  if (typeof saved.valueMin === "number") su.vMin = saved.valueMin;
+  if (typeof saved.valueMax === "number") su.vMax = saved.valueMax;
+  // 今は存在しないセクション名が残っていたら「すべて」に戻す（iOS版と同じ）
+  su.secGroup = (saved.sectionGroup === "__unassigned__" || sectionGroupsOf(set).includes(saved.sectionGroup)) ? saved.sectionGroup : "";
+  su.secFilter = (saved.sectionFilter === "__unassigned__" || set.sections.includes(saved.sectionFilter)) ? saved.sectionFilter : "";
+  const nums = set.questions.map(q => q.n);
+  if (nums.length && typeof saved.startNumber === "number" && typeof saved.endNumber === "number"){
+    const mn = Math.min.apply(null, nums), mx = Math.max.apply(null, nums);
+    su.rMin = Math.max(mn, Math.min(saved.startNumber, mx));
+    su.rMax = Math.max(mn, Math.min(saved.endNumber, mx));
+    if (su.rMin > su.rMax) su.rMax = su.rMin;
+  }
 }
 function scopedQuestions(set, su){
   let qs = set.questions.filter(q => matchesSection(su, q));
@@ -776,8 +1211,10 @@ function numRowHTML(label, key, value, min, max){
 function renderSetup(main){
   const set = getSet(current().setId);
   if (!set){ main.innerHTML = `<div class="card empty">リストが見つかりません</div>`; return; }
-  if (!SU || SU.setId !== set.id) SU = newSetupState(set);
+  let suCreated = false;
+  if (!SU || SU.setId !== set.id){ SU = newSetupState(set); applySavedSetup(set, SU); suCreated = true; }
   const su = SU;
+  if (!suCreated) persistSetupConditions(set, su); // 変更はどれも再描画を通るので、ここで保存が追いつく
   const scoped = scopedQuestions(set, su);
   const shuffle = DB.settings.shuffle[set.id] !== false;
   const nums = set.questions.map(q => q.n);
@@ -807,21 +1244,50 @@ function renderSetup(main){
     return;
   }
 
+  // 前回の続き（保存されたセッションがあり、進捗があるときだけ表示。iOS版 v1.19 と同じ）
+  let body = "";
+  const savedSession = loadQuizSession();
+  const resumeInfo = (savedSession && savedSession.setId === set.id &&
+    (Object.keys(savedSession.results || {}).length > 0 || (savedSession.index || 0) > 0))
+    ? buildResume(set, savedSession) : null;
+  if (resumeInfo){
+    body += `<div class="card">
+      <div style="font-weight:700;padding-top:8px;">前回の続きがあります</div>
+      <div class="sub" style="padding:4px 0 2px;">${savedSession.numbers.length}問中 ${Object.keys(savedSession.results || {}).length}問回答済み ・ ${resumeInfo.index + 1}問目から再開できます</div>
+      <div style="display:flex;gap:10px;padding:8px 0 10px;">
+        <button class="btn primary" id="btnResume">続きから再開</button>
+        <button class="btn red-outline" id="btnDiscardSession">破棄する</button>
+      </div></div>`;
+  }
+
   // 絞り込み（スター）
-  let body = `<div class="card">`;
+  body += `<div class="card">`;
   body += `<div class="row"><div class="grow">スター付きのみ</div>${switchHTML("swStar", su.starOnly)}</div>`;
   if (su.starOnly && !set.questions.some(q => q.star && matchesSection(su, q)))
     body += `<div class="caption" style="padding-bottom:10px;">スター付きの問題はまだありません</div>`;
   body += `</div>`;
 
-  // セクションで絞り込む
+  // セクションで絞り込む（階層がある場合は大分類→セクションの2段。iOS版 v1.17 と同じ）
   if (set.sections.length){
-    const cur = su.secFilter === "" ? "すべて" : (su.secFilter === "__unassigned__" ? "未分類" : su.secFilter);
-    let rows = [`<div class="row set-row" data-sec=""><div class="grow">すべて</div>${su.secFilter === "" ? "<span>✓</span>" : ""}</div>`];
-    for (const name of set.sections)
-      rows.push(`<div class="row set-row" data-sec="${esc(name)}"><div class="grow">${esc(name)}</div>${su.secFilter === name ? "<span>✓</span>" : ""}</div>`);
-    if (hasUnassigned)
-      rows.push(`<div class="row set-row" data-sec="__unassigned__"><div class="grow">未分類</div>${su.secFilter === "__unassigned__" ? "<span>✓</span>" : ""}</div>`);
+    const cur = sectionSummaryText(su);
+    const hier = hasHierarchy(set);
+    let rows = [];
+    if (hier){
+      rows.push(`<div class="section-label" style="margin:8px 2px 2px;">大分類</div>`);
+      rows.push(`<div class="row set-row" data-group=""><div class="grow">すべて</div>${su.secGroup === "" ? "<span>✓</span>" : ""}</div>`);
+      for (const g of sectionGroupsOf(set))
+        rows.push(`<div class="row set-row" data-group="${esc(g)}"><div class="grow">${esc(g)}</div>${su.secGroup === g ? "<span>✓</span>" : ""}</div>`);
+      if (hasUnassigned)
+        rows.push(`<div class="row set-row" data-group="__unassigned__"><div class="grow">未分類</div>${su.secGroup === "__unassigned__" ? "<span>✓</span>" : ""}</div>`);
+    }
+    if (su.secGroup !== "__unassigned__"){
+      if (hier) rows.push(`<div class="section-label" style="margin:12px 2px 2px;">セクション</div>`);
+      rows.push(`<div class="row set-row" data-sec=""><div class="grow">すべて</div>${su.secFilter === "" ? "<span>✓</span>" : ""}</div>`);
+      for (const name of sectionsInGroup(set, su.secGroup))
+        rows.push(`<div class="row set-row" data-sec="${esc(name)}"><div class="grow">${esc(name)}</div>${su.secFilter === name ? "<span>✓</span>" : ""}</div>`);
+      if (su.secGroup === "" && hasUnassigned)
+        rows.push(`<div class="row set-row" data-sec="__unassigned__"><div class="grow">未分類</div>${su.secFilter === "__unassigned__" ? "<span>✓</span>" : ""}</div>`);
+    }
     body += `<div class="card">${discHTML("sec", "セクションで絞り込む", cur, su.expSec, rows.join(""))}</div>`;
   }
 
@@ -845,7 +1311,8 @@ function renderSetup(main){
     <div class="row"><div class="grow">シャッフル</div>${switchHTML("swShuffle", shuffle)}</div>
     <div class="row set-row" id="goScoped"><div class="grow">対象の問題一覧</div><span class="sub" id="scopedCount">${scoped.length}問 ›</span></div>
   </div>`;
-  body += `<button class="btn primary big" id="btnStart" ${scoped.length ? "" : "disabled"}>出題をはじめる（<span id="startCount">${scoped.length}</span>問）</button>`;
+  body += `<div style="height:86px"></div>`;
+  body += `<div class="fixedbar"><button class="btn primary big" id="btnStart" ${scoped.length ? "" : "disabled"}>出題をはじめる（<span id="startCount">${scoped.length}</span>問）</button></div>`;
   html += body;
   main.innerHTML = html;
   wireBack();
@@ -864,6 +1331,19 @@ function renderSetup(main){
   $$("[data-sec]", main).forEach(rowEl => {
     rowEl.onclick = ()=>{ su.secFilter = rowEl.dataset.sec; render(); };
   });
+  $$("[data-group]", main).forEach(rowEl => {
+    // 大分類を変えたらセクションの選択は「すべて」に戻す（iOS版と同じ）
+    rowEl.onclick = ()=>{ su.secGroup = rowEl.dataset.group; su.secFilter = ""; render(); };
+  });
+  const br = $("#btnResume");
+  if (br) br.onclick = ()=>{
+    const r = buildResume(set, loadQuizSession());
+    if (!r){ toast("続きのデータが見つかりませんでした"); clearQuizSession(); render(); return; }
+    initQuiz(set.id, r.questions, {index: r.index, results: r.results});
+    navigate("quiz", set.id);
+  };
+  const bd = $("#btnDiscardSession");
+  if (bd) bd.onclick = ()=>{ clearQuizSession(); render(); };
   const swStar = $("#swStar"); if (swStar) swStar.onchange = ()=>{ su.starOnly = swStar.checked; render(); };
   const swValue = $("#swValue"); if (swValue) swValue.onchange = ()=>{ su.vOn = swValue.checked; render(); };
   const swShuffle = $("#swShuffle"); if (swShuffle) swShuffle.onchange = ()=>{ DB.settings.shuffle[set.id] = swShuffle.checked; saveDB(); };
@@ -905,6 +1385,7 @@ function renderSetup(main){
   });
   $("#goScoped").onclick = ()=> navigate("scoped", set.id);
   $("#btnStart").onclick = ()=>{
+    persistSetupConditions(set, su);
     let session = scopedQuestions(set, su).slice();
     if (DB.settings.shuffle[set.id] !== false){
       for (let i = session.length - 1; i > 0; i--){
@@ -1003,12 +1484,29 @@ function openQuestionEdit(set, q){
 }
 
 // ---------- セクション管理 ----------
+// リスト作成モードの状態（iOS版 SectionListView の selecting まわり）
+let SECSEL = { setId: null, selecting: false, checked: new Set(), includeUnassigned: false };
+function sectionGroupsForList(set){
+  if (!hasHierarchy(set)) return [{ name: null, sections: set.sections.slice() }];
+  const order = []; const map = {};
+  for (const s of set.sections){
+    const g = groupNameOf(s);
+    if (!map[g]){ order.push(g); map[g] = []; }
+    map[g].push(s);
+  }
+  return order.map(g => ({ name: g, sections: map[g] }));
+}
 function renderSections(main){
   const set = getSet(current().setId);
   if (!set){ main.innerHTML = `<div class="card empty">リストが見つかりません</div>`; return; }
+  if (SECSEL.setId !== set.id) SECSEL = { setId: set.id, selecting: false, checked: new Set(), includeUnassigned: false };
+  const selecting = SECSEL.selecting;
   const countOf = name => set.questions.filter(q => q.sec === name).length;
   const unassigned = set.questions.filter(q => !q.sec).length;
-  let html = backBar("セクションを管理");
+  const checkedCount = set.questions.filter(q => q.sec ? SECSEL.checked.has(q.sec) : SECSEL.includeUnassigned).length;
+  let html = backBar("セクションを管理").replace('<span class="spacer"></span>',
+    `<span class="spacer"></span><button class="btn small" id="btnListMode">${selecting ? "キャンセル" : "リスト作成"}</button>`);
+  if (!selecting){
   html += `<div class="card">
     <div class="field" style="margin-top:8px;"><label class="flabel">新しいセクション</label>
     <input type="text" id="nsName" placeholder="セクション名" style="width:100%;"></div>
@@ -1017,20 +1515,90 @@ function renderSections(main){
     <p class="caption">番号の範囲を入れると、その範囲の問題が新しいセクションに入ります（任意）。</p>
     <button class="btn primary block" id="nsAdd">追加</button>
     <div style="height:6px"></div></div>`;
+  }
   html += `<div class="card flush">`;
   if (!set.sections.length) html += `<div class="row" style="padding-left:14px;"><div class="grow sub">セクションはまだありません</div></div>`;
-  for (const name of set.sections){
-    html += `<div class="row" style="padding-left:14px;padding-right:8px;">
-      <div class="grow"><div>${esc(name)}</div><div class="sub">${countOf(name)}問</div></div>
-      <button class="btn small" data-assign="${esc(name)}">番号で割当</button>
-      <button class="icon-btn" data-ren="${esc(name)}" aria-label="名前を変更">✎</button>
-      <button class="icon-btn" data-del="${esc(name)}" aria-label="削除" style="color:var(--red);">🗑</button>
-    </div>`;
+  if (selecting){
+    for (const group of sectionGroupsForList(set)){
+      if (group.name !== null){
+        const allChecked = group.sections.length > 0 && group.sections.every(s => SECSEL.checked.has(s));
+        html += `<div class="group-head"><span class="grow">${esc(group.name)}</span><button class="btn small" data-gtoggle="${esc(group.name)}">${allChecked ? "解除" : "全て選択"}</button></div>`;
+      }
+      for (const name of group.sections){
+        const on = SECSEL.checked.has(name);
+        html += `<div class="row set-row" data-check="${esc(name)}" style="padding-left:14px;padding-right:14px;">
+          <span class="checkbox ${on ? "on" : ""}">${on ? "✓" : ""}</span>
+          <div class="grow">${esc(name)}</div><span class="sub">${countOf(name)}問</span></div>`;
+      }
+    }
+    if (unassigned > 0){
+      const on = SECSEL.includeUnassigned;
+      html += `<div class="row set-row" data-check-unassigned="1" style="padding-left:14px;padding-right:14px;">
+        <span class="checkbox ${on ? "on" : ""}">${on ? "✓" : ""}</span>
+        <div class="grow">未分類</div><span class="sub">${unassigned}問</span></div>`;
+    }
+  } else {
+    for (const name of set.sections){
+      html += `<div class="row" style="padding-left:14px;padding-right:8px;">
+        <div class="grow"><div>${esc(name)}</div><div class="sub">${countOf(name)}問</div></div>
+        <button class="btn small" data-assign="${esc(name)}">番号で割当</button>
+        <button class="icon-btn" data-ren="${esc(name)}" aria-label="名前を変更">✎</button>
+        <button class="icon-btn" data-del="${esc(name)}" aria-label="削除" style="color:var(--red);">🗑</button>
+      </div>`;
+    }
+    html += `<div class="row" style="padding-left:14px;"><div class="grow sub">未分類 ${unassigned}問</div></div>`;
   }
-  html += `<div class="row" style="padding-left:14px;"><div class="grow sub">未分類 ${unassigned}問</div></div></div>`;
+  html += `</div>`;
+  if (selecting){
+    html += `<div style="height:76px"></div>
+    <div class="fixedbar"><div style="display:flex;align-items:center;gap:10px;">
+      <span class="small">${SECSEL.checked.size + (SECSEL.includeUnassigned ? 1 : 0)}件選択中・${checkedCount}問</span>
+      <span style="flex:1"></span>
+      <button class="btn primary" id="btnMakeList" ${checkedCount ? "" : "disabled"}>新しいリストを作成</button>
+    </div></div>`;
+  }
   main.innerHTML = html;
   wireBack();
-  $("#nsAdd").onclick = ()=>{
+  const lm = $("#btnListMode");
+  if (lm) lm.onclick = ()=>{
+    SECSEL.selecting = !SECSEL.selecting;
+    if (!SECSEL.selecting){ SECSEL.checked = new Set(); SECSEL.includeUnassigned = false; }
+    render();
+  };
+  $$("[data-check]", main).forEach(rowEl => {
+    rowEl.onclick = ()=>{
+      const name = rowEl.dataset.check;
+      if (SECSEL.checked.has(name)) SECSEL.checked.delete(name); else SECSEL.checked.add(name);
+      render();
+    };
+  });
+  $$("[data-gtoggle]", main).forEach(btn => {
+    btn.onclick = ()=>{
+      const group = sectionGroupsForList(set).find(g => g.name === btn.dataset.gtoggle);
+      if (!group) return;
+      const allChecked = group.sections.every(s => SECSEL.checked.has(s));
+      for (const s of group.sections){ if (allChecked) SECSEL.checked.delete(s); else SECSEL.checked.add(s); }
+      render();
+    };
+  });
+  const cua = $("[data-check-unassigned]", main);
+  if (cua) cua.onclick = ()=>{ SECSEL.includeUnassigned = !SECSEL.includeUnassigned; render(); };
+  const ml = $("#btnMakeList");
+  if (ml) ml.onclick = async ()=>{
+    const name = await modalPrompt("新しい問題集の名前", `${set.name} 抜粋`);
+    if (name === null) return;
+    const finalName = name === "" ? `${set.name} 抜粋` : name;
+    const count = createSetFromSections(set, SECSEL.checked, SECSEL.includeUnassigned, finalName);
+    if (count > 0){
+      SECSEL.selecting = false; SECSEL.checked = new Set(); SECSEL.includeUnassigned = false;
+      await modalNotice("作成しました", [`新しいリスト「${finalName}」（${count}問）を作成しました。「リスト」のタブにあります。`]);
+      render();
+    } else {
+      await modalNotice("作れませんでした", ["対象の問題がありませんでした。"]);
+    }
+  };
+  const nsAddBtn = $("#nsAdd");
+  if (nsAddBtn) nsAddBtn.onclick = ()=>{
     const name = $("#nsName").value.trim();
     if (!name){ toast("セクション名を入力してください"); return; }
     if (set.sections.includes(name)){ toast("同じ名前のセクションがあります"); return; }
@@ -1079,21 +1647,59 @@ function renderSections(main){
 // ---------- クイズ ----------
 let QZ = null;
 let suppressClick = false;
-function initQuiz(setId, session){
+function initQuiz(setId, session, opts){
+  opts = opts || {};
   QZ = {
-    setId, session, index: 0, graded: false, picked: null, currentCorrect: null,
-    results: {}, finished: false,
+    setId, session, index: opts.index || 0, graded: false, picked: null, currentCorrect: null,
+    results: opts.results || {}, finished: false,
     starred: new Set(session.filter(q => q.star).map(q => q.n))
   };
+}
+// 現在の進行状況を「続き」として保存する（結果画面では保存しない。iOS版 QuizView.persistSession と同じ）
+function persistQuizSession(){
+  if (!QZ || QZ.finished || !QZ.session.length) return;
+  saveQuizSession({
+    setId: QZ.setId,
+    numbers: QZ.session.map(q => q.n),
+    index: QZ.index,
+    results: Object.assign({}, QZ.results),
+    savedAt: new Date().toISOString()
+  });
 }
 function quizNext(){
   if (QZ.index + 1 < QZ.session.length){
     QZ.index++; QZ.graded = false; QZ.picked = null; QZ.currentCorrect = null; render();
-  } else { QZ.finished = true; render(); }
+  } else { QZ.finished = true; clearQuizSession(); render(); }
 }
 function quizGoBack(){
   if (QZ.index <= 0) return;
   QZ.index--; QZ.graded = false; QZ.picked = null; QZ.currentCorrect = null; render();
+}
+function openQuitDialog(){
+  openModal(`<h3>中断しますか？</h3>
+    <p class="small">「続きを保存してやめる」を選ぶと、次にこの問題集を開いたとき続きから再開できます（保存される続きは1つだけです）。</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+      <button class="btn primary big" id="qqSave">続きを保存してやめる</button>
+      <button class="btn big" id="qqDiscard" style="color:var(--red);">破棄してやめる</button>
+      <button class="btn big" id="qqCancel">キャンセル</button>
+    </div>`);
+  $("#qqSave").onclick = ()=>{ persistQuizSession(); closeModal(); goBack(); };
+  $("#qqDiscard").onclick = ()=>{ clearQuizSession(); closeModal(); goBack(); };
+  $("#qqCancel").onclick = closeModal;
+}
+function openHandMenu(){
+  const cur = DB.settings.handMode || "off";
+  const mark = v => cur === v ? " ✓" : "";
+  openModal(`<h3>片手モード</h3>
+    <button class="sheet-btn" data-hand="off">オフ${mark("off")}</button>
+    <button class="sheet-btn" data-hand="right">右側${mark("right")}</button>
+    <button class="sheet-btn" data-hand="left">左側${mark("left")}</button>
+    <p class="caption" style="padding:10px 2px 2px;">オンにすると、回答ボタンが画面の端の列に移ります。出題の途中でも切り替えられ、設定は保存されます。</p>
+    <button class="sheet-btn" id="hmCancel">キャンセル</button>`);
+  $("#hmCancel").onclick = closeModal;
+  $$("[data-hand]").forEach(btn => {
+    btn.onclick = ()=>{ DB.settings.handMode = btn.dataset.hand; saveDB(); closeModal(); render(); };
+  });
 }
 function renderQuiz(main){
   const set = getSet(QZ ? QZ.setId : null);
@@ -1101,64 +1707,89 @@ function renderQuiz(main){
   if (QZ.finished){ renderResults(main, set); return; }
   const q = QZ.session[QZ.index];
   if (!q){ main.innerHTML = `<div class="card empty">問題がありません</div>`; return; }
+  persistQuizSession();
   const mode = answerMode(q);
   const score = statOf(set, q.n).score;
   const answered = Object.keys(QZ.results).length;
+  const hand = DB.settings.handMode || "off";
+  const handLabel = hand === "right" ? "右側" : (hand === "left" ? "左側" : "片手");
+
+  // 問題文と（回答後の）答え・解説。通常モードと片手モードで共用する
+  let questionHTML = `<div style="margin-top:4px;padding:0 4px;">
+      <div class="qfront" style="padding:10px 0;">${esc(q.f)}</div>`;
+  if (QZ.graded){
+    questionHTML += `<div class="answer-box">`;
+    if (QZ.currentCorrect !== null){
+      questionHTML += `<div class="${QZ.currentCorrect ? "result-ok" : "result-ng"}">${QZ.currentCorrect ? "✓ 正解！" : "✗ 不正解"}</div>
+        <div class="ans">正解：${esc(q.b)}</div>`;
+    } else {
+      questionHTML += `<div class="ans">答え：${esc(q.b)}</div>`;
+    }
+    if (q.e) questionHTML += `<div class="expl">${esc(q.e)}</div>`;
+    questionHTML += `</div>`;
+  }
+  questionHTML += `</div>`;
+
+  const starHTML = QZ.starred.has(q.n) ? `<span class="star-on">★</span>` : `<span class="star-off">☆</span>`;
+  const utilHTML = side => side
+    ? `<div class="side-util"><button class="star-btn" id="qStar">${starHTML}</button><button class="btn small" id="qQuit">やめる</button></div><div class="side-divider"></div>`
+    : `<div class="util-row"><span style="flex:1"></span><button class="star-btn" id="qStar">${starHTML}</button><button class="btn" id="qQuit">やめる</button></div>`;
+  // 回答ボタン。片手モードでは側面コラムに縦並び、通常モードでは下部バーに置く
+  const controlsHTML = side => {
+    let h = "";
+    if (mode.type === "choice"){
+      const btns = mode.options.map(opt => {
+        let cls = "";
+        if (QZ.graded){ if (opt === mode.correct) cls = "correct"; else if (opt === QZ.picked) cls = "wrongpick"; }
+        return `<button class="opt-btn ${cls}" data-opt="${esc(opt)}" ${QZ.graded ? "disabled" : ""}>${esc(opt)}</button>`;
+      }).join("");
+      h += side ? btns : `<div class="opt-grid">${btns}</div>`;
+      const nextLabel = QZ.index + 1 < QZ.session.length ? "次の問題へ" : "結果を見る";
+      if (QZ.graded){
+        h += `<button class="btn primary big" id="qNext" ${side ? "" : `style="margin-top:10px;"`}>${nextLabel}</button>`;
+      } else {
+        h += `<button class="btn big" id="qSkipReveal" ${side ? "" : `style="margin-top:10px;"`}>スキップ</button>`;
+      }
+    } else {
+      if (!QZ.graded){
+        h += `<button class="btn primary big" id="qReveal">答えと解説を見る</button>`;
+      } else if (side){
+        // 片手モードでは上から 正解／スキップ／不正解 の順（iOS版と同じ）
+        h += `<button class="btn green" id="qCorrect" style="min-height:48px;">正解</button>
+          <button class="btn" id="qSkip" style="min-height:48px;">スキップ</button>
+          <button class="btn red-outline" id="qWrong" style="min-height:48px;">不正解</button>`;
+      } else {
+        h += `<div class="btn-row3">
+          <button class="btn red-outline" id="qWrong">不正解</button>
+          <button class="btn" id="qSkip">スキップ</button>
+          <button class="btn green" id="qCorrect">正解</button>
+        </div>`;
+      }
+    }
+    return h;
+  };
 
   let html = `<div id="quizRoot">
     <div class="topbar" style="padding-bottom:2px;">
       <span style="font-weight:700;">No.${q.n}</span>
       <span class="badge-score ${scoreClass(score)}">${scoreText(score)}</span>
-      <span class="spacer"></span><span class="sub">${QZ.index + 1} / ${QZ.session.length}</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="qHand">${handLabel}</button>
+      <span class="sub">${QZ.index + 1} / ${QZ.session.length}</span>
     </div>
-    <div class="progress"><i style="width:${QZ.session.length ? (answered / QZ.session.length * 100) : 0}%"></i></div>
-    <div class="quiz-scroll">
-    <div style="margin-top:4px;padding:0 4px;">
-      <div class="qfront" style="padding:10px 0;">${esc(q.f)}</div>`;
-  if (QZ.graded){
-    html += `<div class="answer-box">`;
-    if (QZ.currentCorrect !== null){
-      html += `<div class="${QZ.currentCorrect ? "result-ok" : "result-ng"}">${QZ.currentCorrect ? "✓ 正解！" : "✗ 不正解"}</div>
-        <div class="ans">正解：${esc(q.b)}</div>`;
-    } else {
-      html += `<div class="ans">答え：${esc(q.b)}</div>`;
-    }
-    if (q.e) html += `<div class="expl">${esc(q.e)}</div>`;
-    html += `</div>`;
-  }
-  html += `</div>
-    </div>
-    <div class="quiz-bottom">
-      <div class="util-row"><span style="flex:1"></span>
-        <button class="star-btn" id="qStar">${QZ.starred.has(q.n) ? `<span class="star-on">★</span>` : `<span class="star-off">☆</span>`}</button>
-        <button class="btn" id="qQuit">やめる</button>
-      </div>`;
-  if (mode.type === "choice"){
-    html += `<div class="opt-grid">` + mode.options.map(opt => {
-      let cls = "";
-      if (QZ.graded){ if (opt === mode.correct) cls = "correct"; else if (opt === QZ.picked) cls = "wrongpick"; }
-      return `<button class="opt-btn ${cls}" data-opt="${esc(opt)}" ${QZ.graded ? "disabled" : ""}>${esc(opt)}</button>`;
-    }).join("") + `</div>`;
-    if (QZ.graded){
-      html += `<button class="btn primary big" id="qNext" style="margin-top:10px;">${QZ.index + 1 < QZ.session.length ? "次の問題へ" : "結果を見る"}</button>`;
-    } else {
-      html += `<button class="btn big" id="qSkipReveal" style="margin-top:10px;">スキップ</button>`;
-    }
+    <div class="progress"><i style="width:${QZ.session.length ? (answered / QZ.session.length * 100) : 0}%"></i></div>`;
+  if (hand === "off"){
+    html += `<div class="quiz-scroll">${questionHTML}</div>
+    <div class="quiz-bottom">${utilHTML(false)}${controlsHTML(false)}</div>`;
   } else {
-    if (!QZ.graded){
-      html += `<button class="btn primary big" id="qReveal">答えと解説を見る</button>`;
-    } else {
-      html += `<div class="btn-row3">
-        <button class="btn red-outline" id="qWrong">不正解</button>
-        <button class="btn" id="qSkip">スキップ</button>
-        <button class="btn green" id="qCorrect">正解</button>
-      </div>`;
-    }
+    const col = `<div class="side-col ${hand}">${utilHTML(true)}${controlsHTML(true)}<div style="flex:1"></div></div>`;
+    html += `<div class="quiz-mainrow">${hand === "left" ? col : ""}<div class="quiz-scroll">${questionHTML}</div>${hand === "right" ? col : ""}</div>`;
   }
-  html += `</div></div>`;
+  html += `</div>`;
   main.innerHTML = html;
 
-  $("#qQuit").onclick = ()=> goBack();
+  $("#qQuit").onclick = openQuitDialog;
+  $("#qHand").onclick = openHandMenu;
   $("#qStar").onclick = ()=>{
     const now = !QZ.starred.has(q.n);
     if (now) QZ.starred.add(q.n); else QZ.starred.delete(q.n);
@@ -1224,6 +1855,7 @@ function renderResults(main, set){
   if (rt) rt.onclick = ()=>{
     QZ.session = wrong; QZ.index = 0; QZ.results = {};
     QZ.graded = false; QZ.picked = null; QZ.currentCorrect = null; QZ.finished = false;
+    persistQuizSession(); // 間違えた問題だけの解き直しが、新しい「続き」になる（iOS版と同じ）
     render();
   };
   $("#rDone").onclick = ()=> goBack();
@@ -1316,6 +1948,11 @@ $("#jsonInput").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = "";
   if (f) handleJSONFile(f);
+});
+$("#zipInput").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (f) handleBackupZipFile(f);
 });
 if ("serviceWorker" in navigator){
   try { navigator.serviceWorker.register("sw.js").catch(()=>{}); } catch(e) { /* 未対応環境では何もしない */ }
