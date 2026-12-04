@@ -36,6 +36,12 @@
   --seg-thumb:#ffffff;
   --tint-red-bg:rgba(255,59,48,.14);
   --on-accent:#ffffff;
+  /* Liquid Glass（iOS 26でIPA版のバー類・シート・ボタンに自動適用される質感の再現） */
+  --glass-fill:linear-gradient(155deg, rgba(255,255,255,.46) 0%, rgba(255,255,255,.13) 42%, rgba(255,255,255,.05) 58%, rgba(255,255,255,.26) 100%), rgba(248,248,250,.46);
+  --glass-line:rgba(255,255,255,.55);
+  --glass-inset:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.22), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.15);
+  --glass-outer:0 12px 32px rgba(15,15,30,.14), 0 2px 8px rgba(15,15,30,.07);
+  --glass-blur:blur(22px) saturate(190%) brightness(1.04);
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -58,7 +64,19 @@
     --seg-thumb:#636366;
     --tint-red-bg:rgba(255,69,58,.2);
     --on-accent:#000000;
+    --glass-fill:linear-gradient(155deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,.055) 42%, rgba(255,255,255,.02) 58%, rgba(255,255,255,.1) 100%), rgba(30,30,34,.48);
+    --glass-line:rgba(255,255,255,.22);
+    --glass-inset:inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.08), inset 1px 0 0 rgba(255,255,255,.11), inset -1px 0 0 rgba(255,255,255,.07);
+    --glass-outer:0 12px 32px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.35);
+    --glass-blur:blur(22px) saturate(180%) brightness(1.12);
   }
+}
+/* ガラス面（バー・浮動ボタン・シート・アラートに共用） */
+.glass{
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);
+  box-shadow:var(--glass-inset), var(--glass-outer);
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;}
@@ -70,7 +88,7 @@ body{
 button{font:inherit;cursor:pointer;color:inherit;}
 #app{min-height:100dvh;display:flex;flex-direction:column;}
 main{flex:1;display:block;}
-main.with-tab{padding-bottom:calc(57px + env(safe-area-inset-bottom));}
+main.with-tab{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
 .content{padding:2px 16px 28px;}
 /* ---------- 文字 ---------- */
 .headline{font-size:17px;font-weight:600;}
@@ -90,8 +108,10 @@ main.with-tab{padding-bottom:calc(57px + env(safe-area-inset-bottom));}
 /* ---------- ナビゲーションバー ---------- */
 .navbar{
   position:sticky;top:0;z-index:40;
-  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
-  border-bottom:.5px solid var(--separator);
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border-bottom:.5px solid var(--glass-line);
+  box-shadow:inset 0 -1px 0 rgba(127,127,140,.10), 0 10px 28px rgba(15,15,30,.06);
 }
 .navbar-row{height:44px;display:flex;align-items:center;padding:0 6px;position:relative;}
 .nb-title{
@@ -100,26 +120,51 @@ main.with-tab{padding-bottom:calc(57px + env(safe-area-inset-bottom));}
 }
 .nb-side{display:flex;align-items:center;gap:0;min-height:44px;}
 .nb-right{margin-left:auto;}
-.nb-tbtn{background:none;border:none;color:var(--accent);font-size:17px;padding:6px 8px;white-space:nowrap;}
-.nb-tbtn:disabled{color:var(--tertiary-label);cursor:default;}
+.nb-tbtn{
+  background:var(--glass-fill);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset);
+  border-radius:999px;color:var(--accent);font-size:16px;padding:7px 13px;margin:0 4px;white-space:nowrap;
+}
+.nb-tbtn:disabled{color:var(--tertiary-label);cursor:default;opacity:.55;}
 .nb-tbtn.bold{font-weight:600;}
-.nb-btn{background:none;border:none;color:var(--accent);padding:6px 8px;display:flex;align-items:center;justify-content:center;}
-.nb-btn:disabled{color:var(--tertiary-label);cursor:default;}
-.nb-back{background:none;border:none;color:var(--accent);display:flex;align-items:center;gap:1px;padding:6px 8px 6px 0;font-size:17px;}
+.nb-tbtn:active{filter:brightness(.96);}
+.nb-btn{
+  background:var(--glass-fill);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset);border-radius:50%;
+  width:37px;height:37px;margin:0 3px;color:var(--accent);padding:0;flex:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.nb-btn:disabled{color:var(--tertiary-label);cursor:default;opacity:.55;}
+.nb-btn:active{filter:brightness(.96);}
+/* iOS 26の戻るボタン：シェブロンだけのガラスの丸ボタン */
+.nb-back{
+  background:var(--glass-fill);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset);border-radius:50%;
+  width:37px;height:37px;margin-left:4px;color:var(--accent);padding:0;flex:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.nb-back:active{filter:brightness(.96);}
 .nb-large{font-size:34px;font-weight:700;padding:0 16px 9px;letter-spacing:.01em;}
 /* ---------- タブバー ---------- */
+/* iOS 26のタブバー：画面下に浮くLiquid Glassのカプセル */
 #tabbar{
-  position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;
-  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
-  border-top:.5px solid var(--separator);
+  position:fixed;left:16px;right:16px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;display:none;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);border-radius:999px;
+  box-shadow:var(--glass-inset), var(--glass-outer);
 }
 #tabbar.show{display:block;}
-#tabbar .inner{display:flex;padding:3px 0 calc(3px + env(safe-area-inset-bottom));}
+#tabbar .inner{display:flex;padding:4px;}
 #tabbar button{
-  flex:1;border:none;background:none;padding:3px 0 1px;font-size:10px;color:var(--secondary-label);
-  display:flex;flex-direction:column;align-items:center;gap:2px;
+  flex:1;border:none;background:none;margin:0;padding:5px 0 3px;font-size:10px;color:var(--secondary-label);
+  display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:999px;
 }
-#tabbar button.on{color:var(--accent);}
+#tabbar button.on{
+  color:var(--label);
+  background:linear-gradient(160deg, rgba(255,255,255,.35), rgba(255,255,255,.06) 55%, rgba(255,255,255,.16)), rgba(120,120,128,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 .5px rgba(255,255,255,.18);
+}
 /* ---------- グループリスト（inset grouped） ---------- */
 .sect{margin-top:20px;}
 .sect:first-child{margin-top:10px;}
@@ -153,17 +198,23 @@ a.lrow,.lrow.tap{cursor:pointer;}
 /* ---------- ボタン ---------- */
 .btn-bd{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  background:var(--fill);color:var(--accent);border:none;border-radius:10px;
+  background:linear-gradient(165deg, rgba(255,255,255,.20), rgba(255,255,255,.03) 55%, rgba(255,255,255,.10)), var(--fill);
+  color:var(--accent);border:.5px solid var(--glass-line);border-radius:999px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
   padding:8px 16px;font-size:15px;font-weight:500;min-height:38px;cursor:pointer;
 }
 .btn-bd:active{background:var(--fill-strong);}
+/* iOS 26の borderedProminent：カプセル形＋ガラスのツヤと縁のハイライト */
 .btn-pr{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  background:var(--accent);color:#fff;border:none;border-radius:10px;
+  background:linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.07) 48%, rgba(255,255,255,0) 62%, rgba(255,255,255,.10) 100%), var(--accent);
+  color:#fff;border:.5px solid rgba(255,255,255,.28);border-radius:999px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.10), 0 8px 22px rgba(0,60,160,.22);
   padding:8px 16px;font-size:15px;font-weight:600;min-height:38px;cursor:pointer;
 }
-.btn-pr.green{background:var(--green);}
-.btn-pr.red{background:var(--red);}
+.btn-pr.green{background:linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.07) 48%, rgba(255,255,255,0) 62%, rgba(255,255,255,.10) 100%), var(--green);box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.10), 0 8px 22px rgba(20,140,60,.25);}
+.btn-pr.red{background:linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.07) 48%, rgba(255,255,255,0) 62%, rgba(255,255,255,.10) 100%), var(--red);box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.10), 0 8px 22px rgba(200,30,30,.25);}
+.btn-pr:active{filter:brightness(1.07);}
 .btn-bd.tint-red{background:var(--tint-red-bg);color:var(--red);}
 .btn-bd.destructive{color:var(--red);}
 .btn-bd:disabled,.btn-pr:disabled{opacity:.4;cursor:default;}
@@ -188,7 +239,10 @@ a.lrow,.lrow.tap{cursor:pointer;}
   flex:1;border:none;background:transparent;padding:5px 0;border-radius:7px;
   font-size:13px;font-weight:500;color:var(--label);cursor:pointer;
 }
-.seg button.on{background:var(--seg-thumb);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.08);}
+.seg button.on{
+  background:linear-gradient(165deg, rgba(255,255,255,.35), rgba(255,255,255,.05) 60%, rgba(255,255,255,.18)), var(--seg-thumb);
+  font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.35);
+}
 /* ---------- ステッパー・スライダー・入力 ---------- */
 .stepper{display:inline-flex;background:var(--fill);border-radius:8px;overflow:hidden;flex:none;}
 .stepper button{
@@ -228,8 +282,10 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
 /* ---------- 下部固定バー ---------- */
 .bottombar{
   position:fixed;left:0;right:0;bottom:0;z-index:35;
-  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
-  border-top:.5px solid var(--separator);
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border-top:.5px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 -10px 28px rgba(15,15,30,.06);
   padding:12px 16px calc(12px + env(safe-area-inset-bottom));
   display:flex;align-items:center;gap:12px;
 }
@@ -242,11 +298,24 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
 .overlay.center{justify-content:center;align-items:center;}
 .overlay.clear{background:transparent;}
 @keyframes ovfade{from{opacity:0}to{opacity:1}}
-@keyframes slideup{from{transform:translateY(48px);opacity:.6}to{transform:translateY(0);opacity:1}}
-@keyframes pop{from{transform:scale(1.12);opacity:0}to{transform:scale(1);opacity:1}}
+/* iOSのスプリングに近いシートの立ち上がり（行き過ぎて戻る動き） */
+@keyframes slideup{
+  0%{transform:translateY(56px);opacity:.5}
+  55%{transform:translateY(-5px);opacity:1}
+  78%{transform:translateY(2px)}
+  100%{transform:translateY(0)}
+}
+@keyframes pop{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes menupop{
+  0%{transform:scale(.68);opacity:0}
+  60%{transform:scale(1.03);opacity:1}
+  100%{transform:scale(1)}
+}
 .sheet{
-  background:var(--sheet-bg);border-radius:16px 16px 0 0;max-height:92dvh;
-  display:flex;flex-direction:column;animation:slideup .3s cubic-bezier(.32,.72,.24,1);
+  background:var(--sheet-bg);border-radius:26px 26px 0 0;max-height:92dvh;
+  border-top:.5px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 -14px 38px rgba(0,0,0,.20);
+  display:flex;flex-direction:column;animation:slideup .5s cubic-bezier(.30,1.05,.34,1);
   padding-bottom:env(safe-area-inset-bottom);
 }
 .grab{width:36px;height:5px;border-radius:3px;background:var(--tertiary-label);margin:6px auto 2px;flex:none;opacity:.7;}
@@ -257,8 +326,12 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
 .sheet-body{overflow-y:auto;padding:2px 16px 20px;}
 .sheet-body .sect:first-child{margin-top:12px;}
 .alert{
-  width:270px;max-width:86vw;background:var(--alert-bg);border-radius:14px;overflow:hidden;
-  text-align:center;animation:pop .18s ease;
+  width:270px;max-width:86vw;border-radius:26px;overflow:hidden;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);
+  box-shadow:var(--glass-inset), var(--glass-outer);
+  text-align:center;animation:pop .38s cubic-bezier(.30,1.35,.38,1);
 }
 .alert-title{font-size:17px;font-weight:600;padding:16px 16px 0;}
 .alert-msg{font-size:13px;padding:5px 16px 16px;white-space:pre-wrap;line-height:1.4;}
@@ -276,8 +349,13 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
 .alert-btns .alert-btn + .alert-btn{border-left:.5px solid var(--separator);}
 .alert-btns.stacked .alert-btn + .alert-btn{border-left:none;border-top:.5px solid var(--separator);}
 .alert-btn:active{background:var(--fill);}
-.as-wrap{padding:0 8px calc(8px + env(safe-area-inset-bottom));animation:slideup .3s cubic-bezier(.32,.72,.24,1);}
-.as-group{background:var(--alert-bg);border-radius:14px;overflow:hidden;margin-bottom:8px;text-align:center;}
+.as-wrap{padding:0 8px calc(8px + env(safe-area-inset-bottom));animation:slideup .5s cubic-bezier(.30,1.05,.34,1);}
+.as-group{
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset), var(--glass-outer);
+  border-radius:26px;overflow:hidden;margin-bottom:8px;text-align:center;
+}
 .as-head{padding:13px 16px 11px;border-bottom:.5px solid var(--separator);}
 .as-title{font-size:13px;font-weight:600;color:var(--secondary-label);}
 .as-msg{font-size:13px;color:var(--secondary-label);margin-top:3px;line-height:1.4;}
@@ -288,13 +366,18 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
 .as-btn.destructive{color:var(--red);}
 .as-btn:active{background:var(--fill);}
 .as-cancel{
-  display:block;width:100%;background:var(--alert-bg);border:none;border-radius:14px;padding:13px;
+  display:block;width:100%;border-radius:26px;padding:13px;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset), var(--glass-outer);
   font-size:20px;font-weight:600;color:var(--accent);cursor:pointer;min-height:50px;
 }
 .menu-card{
-  position:fixed;z-index:70;width:252px;max-width:86vw;background:var(--menu-bg);border-radius:12px;
-  box-shadow:0 12px 42px rgba(0,0,0,.28),0 0 1px rgba(0,0,0,.12);overflow:hidden;animation:pop .15s ease;
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  position:fixed;z-index:70;width:252px;max-width:86vw;border-radius:16px;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);
+  box-shadow:var(--glass-inset), var(--glass-outer);overflow:hidden;animation:menupop .34s cubic-bezier(.30,1.25,.38,1);
 }
 .menu-item{
   display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;min-height:44px;
@@ -313,7 +396,10 @@ textarea.field-plain{resize:vertical;line-height:1.4;min-height:26px;}
   display:flex;align-items:center;justify-content:center;
 }
 .loading-card{
-  background:var(--alert-bg);border-radius:16px;padding:22px 26px;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:.5px solid var(--glass-line);box-shadow:var(--glass-inset), var(--glass-outer);
+  border-radius:20px;padding:22px 26px;
   display:flex;flex-direction:column;align-items:center;gap:12px;font-size:16px;
 }
 .spinner{
@@ -341,17 +427,21 @@ main.quiz-mode{height:100dvh;display:flex;flex-direction:column;padding-bottom:0
 .quiz-progress > i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .25s;}
 .quiz-scroll{flex:1;overflow-y:auto;min-height:0;padding:14px 16px 18px;}
 .quiz-bottom{
-  background:var(--bar-bg);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
-  border-top:.5px solid var(--separator);
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border-top:.5px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28);
   padding:10px 16px calc(10px + env(safe-area-inset-bottom));
 }
 .quiz-mainrow{display:flex;flex:1;min-height:0;}
 .side-col{
   width:116px;flex:none;display:flex;flex-direction:column;gap:10px;
-  padding:8px 6px;background:var(--bar-bg);overflow-y:auto;
+  padding:8px 6px;overflow-y:auto;
+  background:var(--glass-fill);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
 }
-.side-col.left{border-right:.5px solid var(--separator);}
-.side-col.right{border-left:.5px solid var(--separator);}
+.side-col.left{border-right:.5px solid var(--glass-line);}
+.side-col.right{border-left:.5px solid var(--glass-line);}
 .side-col .opt-btn{width:100%;}
 .side-col .btn-bd,.side-col .btn-pr{width:100%;}
 .side-util{display:flex;align-items:center;gap:2px;}
@@ -398,7 +488,7 @@ svg .onfill{stroke:var(--card);}
   <main id="screen"></main>
 </div>
 <nav id="tabbar"><div class="inner">
-  <button id="tab-list"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>リスト</button>
+  <button id="tab-list"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M9.2 6h10.8M9.2 12h10.8M9.2 18h10.8"/><circle cx="4.6" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18" r="1.25" fill="currentColor" stroke="none"/></svg>リスト</button>
   <button id="tab-stats"><svg viewBox="0 0 24 24" width="25" height="25"><rect x="4" y="10" width="4.4" height="9.5" rx="1.2" fill="currentColor"/><rect x="9.8" y="4.5" width="4.4" height="15" rx="1.2" fill="currentColor"/><rect x="15.6" y="7.5" width="4.4" height="12" rx="1.2" fill="currentColor"/></svg>統計</button>
 </div></nav>
 <input type="file" id="fileInput" hidden accept=".csv,.tsv,.txt,.zip" multiple>
@@ -727,7 +817,7 @@ function answerMode(q){
 <script>
 "use strict";
 // ---------- データ保存（IndexedDB、使えない環境では localStorage） ----------
-let DB = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {}, handMode: "off" }, session: null, setup: {} };
+let DB = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: false, handMode: "off" }, session: null, setup: {} };
 let idb = null;
 function openIDB(){
   return new Promise((res, rej)=>{
@@ -738,13 +828,17 @@ function openIDB(){
   });
 }
 function normalizeDB(v){
-  const d = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: {}, handMode: "off" }, session: null, setup: {} };
+  const d = { sets: [], daily: {}, settings: { statsEnabled: false, shuffle: false, handMode: "off" }, session: null, setup: {} };
   if (v && typeof v === "object"){
     if (Array.isArray(v.sets)) d.sets = v.sets;
     if (v.daily && typeof v.daily === "object") d.daily = v.daily;
     if (v.settings){
       d.settings.statsEnabled = !!v.settings.statsEnabled;
-      if (v.settings.shuffle && typeof v.settings.shuffle === "object") d.settings.shuffle = v.settings.shuffle;
+      // シャッフルはiOS版と同じ「全体設定・既定オフ」。v1.4以前のリスト別設定（オブジェクト）からは
+      // 一度だけ移行する：どれかのリストで明示的にオンにしていた場合のみ全体設定もオンにする
+      if (typeof v.settings.shuffle === "boolean") d.settings.shuffle = v.settings.shuffle;
+      else if (v.settings.shuffle && typeof v.settings.shuffle === "object")
+        d.settings.shuffle = Object.values(v.settings.shuffle).some(x => x === true);
       if (["off", "right", "left"].includes(v.settings.handMode)) d.settings.handMode = v.settings.handMode;
     }
     if (v.session && typeof v.session === "object" && Array.isArray(v.session.numbers)) d.session = v.session;
@@ -792,7 +886,6 @@ function addSet(name, questions, sections){
 }
 function deleteSet(id){
   DB.sets = DB.sets.filter(s => s.id !== id);
-  if (DB.settings.shuffle) delete DB.settings.shuffle[id];
   if (DB.setup) delete DB.setup[id];
   if (DB.session && DB.session.setId === id) DB.session = null;
   saveDB();
@@ -1020,8 +1113,8 @@ async function restoreBackupZip(buf){
 
 // ---------- SF Symbols 風アイコン（インラインSVG） ----------
 const ICON_PATHS = {
-  chevL: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
-  chevR: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+  chevL: '<path d="M14.6 5.4 8.2 12l6.4 6.6"/>',
+  chevR: '<path d="M9.4 5.4 15.8 12l-6.4 6.6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   ellipsisCircle: '<circle cx="12" cy="12" r="8.6"/><circle cx="7.6" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.15" fill="currentColor" stroke="none"/>',
   checkmark: '<path d="M4.5 12.5 10 18 19.5 6.5"/>',
@@ -1037,19 +1130,22 @@ const ICON_PATHS = {
   listRect: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.2 9.3h8M7.2 12.3h8M7.2 15.3h5.5"/>',
   folderGear: '<path d="M3.5 7.3A1.8 1.8 0 0 1 5.3 5.5h3.9a2 2 0 0 1 1.6.8l1.5 1.9a1 1 0 0 0 .8.4h5.6a1.8 1.8 0 0 1 1.8 1.8v6.3a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z"/><circle cx="16.8" cy="14.8" r="2.1"/>',
   hand: '<path d="M9.3 12.2V6a1.5 1.5 0 0 1 3 0v-1.2a1.5 1.5 0 0 1 3 0V6a1.5 1.5 0 0 1 3 0v6.2a6.3 6.3 0 0 1-6.3 6.3h-.6a6.3 6.3 0 0 1-5-2.9L4.4 13a1.6 1.6 0 0 1 2.6-1.8l1 1V7.5a1.5 1.5 0 0 1 3 0"/>',
-  star: '<path d="M12 3.8l2.45 5.15 5.65.72-4.15 3.9 1.08 5.6L12 16.45l-5.03 2.72 1.08-5.6L3.9 9.67l5.65-.72z"/>'
+  star: '<path d="M12 3.1l2.83 6.02 6.62.83-4.86 4.55 1.24 6.53L12 17.82l-5.83 3.21 1.24-6.53-4.86-4.55 6.62-.83z"/>'
 };
 const ICON_FILLED = {
-  starFill: '<path d="M12 3.8l2.45 5.15 5.65.72-4.15 3.9 1.08 5.6L12 16.45l-5.03 2.72 1.08-5.6L3.9 9.67l5.65-.72z"/>',
+  starFill: '<path d="M12 3.1l2.83 6.02 6.62.83-4.86 4.55 1.24 6.53L12 17.82l-5.83 3.21 1.24-6.53-4.86-4.55 6.62-.83z"/>',
   checkCircleFill: '<circle cx="12" cy="12" r="9.4"/><path class="onfill" d="M8.2 12.4l2.6 2.6 5-5.6" fill="none" stroke-width="2.1"/>',
   xCircleFill: '<circle cx="12" cy="12" r="9.4"/><path class="onfill" d="M9 9l6 6M15 9l-6 6" fill="none" stroke-width="2.1"/>'
 };
+// SF Symbols の線の比率に寄せたアイコンごとの線幅（24グリッド換算）
+const ICON_W = { chevL: 2.3, chevR: 2.3, checkmark: 2.2, plus: 2.0, hand: 1.9, pencil: 1.8, trash: 1.8 };
 function icon(name, size){
   size = size || 22;
+  const w = ICON_W[name] || 1.75;
   if (ICON_FILLED[name]){
-    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_FILLED[name]}</svg>`;
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_FILLED[name]}</svg>`;
   }
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 }
 
 // ---------- モーダル（シート／アラート／アクションシート／メニュー） ----------
@@ -1210,6 +1306,16 @@ function render(){
     case "sections": renderSections(main); break;
     case "scoped": renderScoped(main); break;
   }
+  // 押し込まれた画面では左端スワイプでも戻れる（iOS版の戻るジェスチャと同じ。
+  // クイズ画面は問題送りのスワイプと競合するので除く）
+  if (!isRoot && c.screen !== "quiz"){
+    let tsx = null;
+    main.ontouchstart = e => { tsx = e.touches[0].clientX; };
+    main.ontouchend = e => {
+      if (tsx !== null && tsx < 24 && e.changedTouches[0].clientX - tsx > 60) goBack();
+      tsx = null;
+    };
+  }
 }
 // 戻るボタン（シェブロン）つきのインライン・ナビバー
 function navBarInline(title, rightHTML){
@@ -1317,7 +1423,7 @@ function renderList(main){
         </div>
       </div>`).join("") + `</div></div>`;
   }
-  html += `<div class="version-caption">正誤トレーナー Web版 v1.4</div></div>`;
+  html += `<div class="version-caption">正誤トレーナー Web版 v1.5</div></div>`;
   if (listSelectMode){
     html += `<div class="bottombar">
       <span class="subhead">${listSelected.size}件選択中</span>
@@ -1502,14 +1608,34 @@ async function handleFiles(files){
   }
   render();
 }
+// 書き出しはiOS版と同じく共有シートを出す（Web Share API・ファイル）。
+// 対応していない環境では従来どおりダウンロードにフォールバックする
+function downloadBlob(blob, filename){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function shareOrDownload(blob, filename){
+  try {
+    if (navigator.canShare && typeof File !== "undefined"){
+      const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+      if (navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file] });
+        return;
+      }
+    }
+  } catch(e) {
+    if (e && e.name === "AbortError") return; // 共有シートでキャンセルされただけ
+    // それ以外の失敗はダウンロードにフォールバック
+  }
+  downloadBlob(blob, filename);
+}
 function exportJSON(){
   const payload = JSON.stringify({ app:"seigotrainer-web", version:1, sets: DB.sets, daily: DB.daily, settings: DB.settings }, null, 2);
   const blob = new Blob([payload], {type:"application/json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "seigotrainer-backup.json";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  shareOrDownload(blob, "seigotrainer-backup.json");
 }
 async function handleJSONFile(file){
   try {
@@ -1534,11 +1660,7 @@ function exportBackupZipFile(){
     return;
   }
   const blob = new Blob([data], {type: "application/zip"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "SeigoTrainer-backup.zip";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  shareOrDownload(blob, "SeigoTrainer-backup.zip");
 }
 async function handleBackupZipFile(file){
   let buf;
@@ -1683,7 +1805,7 @@ function renderSetup(main){
   const su = SU;
   if (!suCreated) persistSetupConditions(set, su); // 変更はどれも再描画を通るので、ここで保存が追いつく
   const scoped = scopedQuestions(set, su);
-  const shuffle = DB.settings.shuffle[set.id] !== false;
+  const shuffle = DB.settings.shuffle === true;
   const nums = set.questions.map(q => q.n);
   const fullMin = nums.length ? Math.min.apply(null, nums) : 1;
   const fullMax = nums.length ? Math.max.apply(null, nums) : 1;
@@ -1826,7 +1948,7 @@ function renderSetup(main){
   if (bd) bd.onclick = ()=>{ clearQuizSession(); render(); };
   const swStar = $("#swStar"); if (swStar) swStar.onchange = ()=>{ su.starOnly = swStar.checked; render(); };
   const swValue = $("#swValue"); if (swValue) swValue.onchange = ()=>{ su.vOn = swValue.checked; render(); };
-  const swShuffle = $("#swShuffle"); if (swShuffle) swShuffle.onchange = ()=>{ DB.settings.shuffle[set.id] = swShuffle.checked; saveDB(); };
+  const swShuffle = $("#swShuffle"); if (swShuffle) swShuffle.onchange = ()=>{ DB.settings.shuffle = swShuffle.checked; saveDB(); };
 
   const clampSu = ()=>{
     su.rMin = Math.max(fullMin, Math.min(su.rMin, fullMax));
@@ -1873,7 +1995,7 @@ function renderSetup(main){
   $("#btnStart").onclick = ()=>{
     persistSetupConditions(set, su);
     let session = scopedQuestions(set, su).slice();
-    if (DB.settings.shuffle[set.id] !== false){
+    if (DB.settings.shuffle){
       for (let i = session.length - 1; i > 0; i--){
         const j = Math.floor(Math.random() * (i + 1));
         [session[i], session[j]] = [session[j], session[i]];
