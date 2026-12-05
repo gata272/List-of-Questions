@@ -1,7 +1,7 @@
-// 正誤トレーナー Web版 Service Worker（React + Glisse 版 / Web v2.0）
+// 正誤トレーナー Web版 Service Worker（React + Glisse 版 / Web v2.0.1）
 // アプリ本体をキャッシュして、オフラインでも起動できるようにする。
 // ハッシュ付きアセットは初回アクセス時にキャッシュへ足す（cache-first）。
-const CACHE_NAME = "seigo-web-v8";
+const CACHE_NAME = "seigo-web-v9";
 const ASSETS = [
   "./",
   "./index.html",
